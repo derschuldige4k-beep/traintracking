@@ -1,0 +1,225 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
+	import PasskeyManager from '#lib/components/PasskeyManager.svelte';
+
+	let { data, form } = $props();
+
+	const options = [
+		{ value: 'hell', label: 'Hell' },
+		{ value: 'dunkel', label: 'Dunkel' },
+		{ value: 'system', label: 'Wie das System' }
+	] as const;
+
+	// svelte-ignore state_referenced_locally
+	let theme = $state(data.theme);
+	let themeForm: HTMLFormElement;
+	let showDisable = $state(false);
+	let showRegenerate = $state(false);
+
+	// Vorschau sofort umschalten, gespeichert wird per Formular.
+	function choose(value: string) {
+		theme = value as typeof theme;
+		document.documentElement.dataset.theme = value;
+		themeForm.requestSubmit();
+	}
+
+	const newCodes = $derived(form && 'codes' in form ? form.codes : null);
+	const errorFor = (section: string) => (form && 'section' in form && form.section === section && 'message' in form ? form.message : null);
+</script>
+
+<svelte:head><title>Einstellungen – TrainTracking</title></svelte:head>
+
+<h1>Einstellungen</h1>
+
+{#if data.usedRecovery && data.totpEnabled}
+	<div class="infobar" role="status">
+		<span class="dot" aria-hidden="true">!</span>
+		<div>
+			<strong>Mit Wiederherstellungscode angemeldet</strong>
+			<small>Noch {data.recoveryLeft} von 10 Codes übrig. Erzeuge bei Bedarf unten neue.</small>
+		</div>
+	</div>
+{/if}
+
+<section>
+	<h2 class="section-title">Darstellung</h2>
+	<form method="POST" action="?/theme" bind:this={themeForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
+		<fieldset class="card options">
+			<legend class="sr-only">Design</legend>
+			{#each options as o (o.value)}
+				<label class="option">
+					<input type="radio" name="theme" value={o.value} checked={theme === o.value} onchange={() => choose(o.value)} />
+					<span>{o.label}</span>
+				</label>
+			{/each}
+		</fieldset>
+		<noscript><button class="btn" type="submit">Speichern</button></noscript>
+	</form>
+</section>
+
+<section>
+	<h2 class="section-title">Sicherheit</h2>
+	<div class="card block">
+		<div class="row">
+			<div>
+				<div class="value">Zwei-Faktor (TOTP)</div>
+				{#if data.totpEnabled}
+					<div class="status ok">Aktiv · {data.recoveryLeft} Wiederherstellungscodes übrig</div>
+				{:else}
+					<div class="status">Nicht eingerichtet</div>
+				{/if}
+			</div>
+			{#if !data.totpEnabled}
+				<a class="btn primary" href="/einstellungen/zwei-faktor">Einrichten</a>
+			{/if}
+		</div>
+
+		{#if form && 'disabled' in form && form.disabled}
+			<div class="infobar" role="status"><span class="dot" aria-hidden="true">i</span><span>Zwei-Faktor wurde deaktiviert.</span></div>
+		{/if}
+
+		{#if data.totpEnabled}
+			{#if newCodes}
+				<RecoveryCodes codes={newCodes} />
+			{/if}
+
+			<div class="actions">
+				<button class="btn" type="button" aria-expanded={showRegenerate} onclick={() => ((showRegenerate = !showRegenerate), (showDisable = false))}>
+					Neue Wiederherstellungscodes
+				</button>
+				<button class="btn danger" type="button" aria-expanded={showDisable} onclick={() => ((showDisable = !showDisable), (showRegenerate = false))}>
+					Deaktivieren
+				</button>
+			</div>
+
+			{#if showRegenerate && !newCodes}
+				<form method="POST" action="?/regenerate" class="sub" use:enhance={() => async ({ update }) => update({ reset: false })}>
+					<p>Die bisherigen Codes werden ungültig. Zur Bestätigung den aktuellen Code aus der App eingeben.</p>
+					{#if errorFor('regenerate')}<div class="infobar error" role="alert"><span class="dot">!</span><span>{errorFor('regenerate')}</span></div>{/if}
+					<div class="field">
+						<label for="rcode">Code aus der App</label>
+						<input id="rcode" name="code" inputmode="numeric" autocomplete="one-time-code" required />
+					</div>
+					<button class="btn primary" type="submit">Neue Codes erzeugen</button>
+				</form>
+			{/if}
+
+			{#if showDisable}
+				<form method="POST" action="?/disable" class="sub" use:enhance={() => async ({ update }) => update({ reset: false })}>
+					<p>Ohne Zwei-Faktor reicht wieder das Passwort zur Anmeldung. Bestätige mit Passwort und Code.</p>
+					{#if errorFor('disable')}<div class="infobar error" role="alert"><span class="dot">!</span><span>{errorFor('disable')}</span></div>{/if}
+					<div class="field">
+						<label for="dpass">Passwort</label>
+						<input id="dpass" name="password" type="password" autocomplete="current-password" required />
+					</div>
+					<div class="field">
+						<label for="dcode">Code aus der App oder Wiederherstellungscode</label>
+						<input id="dcode" name="code" autocomplete="one-time-code" required />
+					</div>
+					<button class="btn danger" type="submit">Zwei-Faktor deaktivieren</button>
+				</form>
+			{/if}
+		{/if}
+	</div>
+	<div class="card block passkeys">
+		<PasskeyManager passkeys={data.passkeys} totpEnabled={data.totpEnabled} />
+	</div>
+</section>
+
+<section>
+	<h2 class="section-title">Konto</h2>
+	<div class="card block">
+		<div class="row">
+			<div>
+				<div class="label">Angemeldet als</div>
+				<div class="value">{data.user?.username}</div>
+			</div>
+			<form method="POST" action="/logout">
+				<button class="btn danger" type="submit">Abmelden</button>
+			</form>
+		</div>
+	</div>
+</section>
+
+<style>
+	section {
+		display: flex;
+		flex-direction: column;
+	}
+	.options {
+		margin: 0;
+		padding: 4px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.option {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 44px;
+		padding: 0 10px;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+	.option:hover {
+		background: var(--subtle);
+	}
+	.option input {
+		width: 20px;
+		height: 20px;
+		accent-color: var(--accent);
+		margin: 0;
+	}
+	.block {
+		padding: 12px 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.label,
+	.status {
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.status.ok {
+		color: var(--success);
+		font-weight: 600;
+	}
+	.value {
+		font-weight: 600;
+	}
+	.actions {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.actions .btn {
+		flex: 1;
+	}
+	.sub {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-top: 4px;
+		border-top: 1px solid var(--stroke);
+	}
+	.sub p {
+		margin: 8px 0 0;
+		font-size: 13px;
+		color: var(--fg2);
+	}
+	a.btn {
+		text-decoration: none;
+	}
+	.passkeys {
+		margin-top: 8px;
+	}
+</style>

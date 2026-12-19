@@ -1,0 +1,227 @@
+/*
+  Design-Tokens: Alle Farben, Rundungen und Schatten stehen hier zentral.
+  Ein weiteres Design (z. B. Aero) braucht später nur einen eigenen Block mit diesen Variablen.
+*/
+:root,
+[data-theme='hell'] {
+	--bg: #f3f3f3;
+	--card: #ffffff;
+	--stroke: rgba(0, 0, 0, 0.08);
+	--fg: #1a1a1a;
+	--fg2: #5d5d5d;
+	--ctrl: #ffffff;
+	--ctrl-stroke: #e0e0e0;
+	--subtle: rgba(0, 0, 0, 0.045);
+	--nav: rgba(249, 249, 249, 0.88);
+	--accent: #005fb8;
+	--on-accent: #ffffff;
+	--info-bg: #eaf1fa;
+	--caution: #9d5d00;
+	--critical: #c42b1c;
+	--critical-bg: #fde7e9;
+	--success: #0f7b0f;
+	--shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+	color-scheme: light;
+}
+
+[data-theme='dunkel'] {
+	--bg: #202020;
+	--card: #2b2b2b;
+	--stroke: rgba(255, 255, 255, 0.08);
+	--fg: #ffffff;
+	--fg2: #cfcfcf;
+	--ctrl: #2d2d2d;
+	--ctrl-stroke: #3d3d3d;
+	--subtle: rgba(255, 255, 255, 0.06);
+	--nav: rgba(32, 32, 32, 0.88);
+	--accent: #60cdff;
+	--on-accent: #000000;
+	--info-bg: #26303a;
+	--caution: #fce100;
+	--critical: #ff99a4;
+	--critical-bg: #442726;
+	--success: #6ccb5f;
+	--shadow: 0 2px 4px rgba(0, 0, 0, 0.26);
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	[data-theme='system'] {
+		--bg: #202020;
+		--card: #2b2b2b;
+		--stroke: rgba(255, 255, 255, 0.08);
+		--fg: #ffffff;
+		--fg2: #cfcfcf;
+		--ctrl: #2d2d2d;
+		--ctrl-stroke: #3d3d3d;
+		--subtle: rgba(255, 255, 255, 0.06);
+		--nav: rgba(32, 32, 32, 0.88);
+		--accent: #60cdff;
+		--on-accent: #000000;
+		--info-bg: #26303a;
+		--caution: #fce100;
+		--critical: #ff99a4;
+		--critical-bg: #442726;
+		--success: #6ccb5f;
+		--shadow: 0 2px 4px rgba(0, 0, 0, 0.26);
+		color-scheme: dark;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+	font-size: 15px;
+	line-height: 1.4;
+	-webkit-text-size-adjust: 100%;
+}
+
+a {
+	color: var(--accent);
+}
+
+h1,
+h2 {
+	font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	font-weight: 600;
+	line-height: 1.2;
+	margin: 0;
+}
+h1 {
+	font-size: 28px;
+}
+h2 {
+	font-size: 16px;
+}
+
+/* ---- Bausteine ---- */
+
+.card {
+	background: var(--card);
+	border: 1px solid var(--stroke);
+	border-radius: 8px;
+	box-shadow: var(--shadow);
+}
+
+.infobar {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 12px 14px;
+	border-radius: 8px;
+	border: 1px solid var(--stroke);
+	background: var(--info-bg);
+}
+.infobar.error {
+	background: var(--critical-bg);
+}
+.infobar .dot {
+	width: 20px;
+	height: 20px;
+	flex: none;
+	border-radius: 10px;
+	background: var(--accent);
+	color: var(--on-accent);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 13px;
+	font-weight: 700;
+	margin-top: 1px;
+}
+.infobar.error .dot {
+	background: var(--critical);
+	color: #fff;
+}
+.infobar small {
+	display: block;
+	color: var(--fg2);
+	font-size: 13px;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.field label {
+	font-size: 14px;
+	font-weight: 600;
+}
+.field input {
+	height: 44px;
+	padding: 0 12px;
+	border-radius: 6px;
+	border: 1px solid var(--ctrl-stroke);
+	border-bottom: 2px solid var(--fg2);
+	background: var(--ctrl);
+	color: var(--fg);
+	font: inherit;
+	outline: none;
+}
+.field input:focus {
+	border-bottom-color: var(--accent);
+}
+.field .hint {
+	font-size: 12px;
+	color: var(--fg2);
+}
+
+.btn {
+	height: 44px;
+	padding: 0 16px;
+	border-radius: 6px;
+	border: 1px solid var(--ctrl-stroke);
+	background: var(--ctrl);
+	color: var(--fg);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+}
+.btn.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
+}
+.btn.danger {
+	color: var(--critical);
+}
+.btn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.btn:focus-visible,
+.field input:focus-visible,
+a:focus-visible {
+	outline: 2px solid var(--fg);
+	outline-offset: 2px;
+}
+
+.section-title {
+	font-size: 14px;
+	font-weight: 600;
+	margin: 0 0 8px;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}

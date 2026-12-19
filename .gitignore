@@ -1,0 +1,16 @@
+# Geheimnisse und Daten – niemals ins Repository
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+
+# Build-Ergebnisse und Abhängigkeiten
+node_modules/
+app/build/
+app/.svelte-kit/
+
+# Sicherungen beim Update
+app.*/
+*.zip

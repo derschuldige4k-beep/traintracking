@@ -1,0 +1,37 @@
+import type { Cookies } from '@sveltejs/kit';
+import { getDb } from './db';
+
+export const THEMES = ['hell', 'dunkel', 'system'] as const;
+export type Theme = (typeof THEMES)[number];
+export const THEME_COOKIE = 'tt_theme';
+
+export function isTheme(v: unknown): v is Theme {
+	return typeof v === 'string' && (THEMES as readonly string[]).includes(v);
+}
+
+/** Design-Wahl: in der DB (gilt auf allen Geräten) und als Cookie (für die Seite vor dem Login). */
+export function getTheme(cookies: Cookies, userId: number | null): Theme {
+	if (userId) {
+		const row = getDb()
+			.prepare("SELECT value FROM settings WHERE user_id = ? AND key = 'theme'")
+			.get(userId) as { value: string } | undefined;
+		if (row && isTheme(row.value)) return row.value;
+	}
+	const c = cookies.get(THEME_COOKIE);
+	return isTheme(c) ? c : 'system';
+}
+
+export function setTheme(cookies: Cookies, userId: number, theme: Theme) {
+	getDb()
+		.prepare(
+			`INSERT INTO settings (user_id, key, value) VALUES (?, 'theme', ?)
+			 ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`
+		)
+		.run(userId, theme);
+	cookies.set(THEME_COOKIE, theme, {
+		path: '/',
+		httpOnly: false,
+		sameSite: 'lax',
+		maxAge: 60 * 60 * 24 * 365
+	});
+}

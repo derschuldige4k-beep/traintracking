@@ -1,0 +1,102 @@
+import Database from 'better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DATABASE_PATH } from '$app/env/private';
+
+// Datenbank-Migrationen: jede Stufe läuft genau einmal (gezählt über PRAGMA user_version).
+// Neue Änderungen immer HINTEN anhängen, bestehende Einträge nie verändern.
+const migrations: string[] = [
+	// 1: Benutzer, Sitzungen, Einstellungen
+	`
+	CREATE TABLE users (
+		id            INTEGER PRIMARY KEY,
+		username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		password_hash TEXT NOT NULL,
+		created_at    INTEGER NOT NULL
+	);
+	CREATE TABLE sessions (
+		id          TEXT PRIMARY KEY,           -- SHA-256 des Tokens, nie der Token selbst
+		user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		created_at  INTEGER NOT NULL,
+		expires_at  INTEGER NOT NULL,
+		user_agent  TEXT
+	);
+	CREATE INDEX sessions_user ON sessions(user_id);
+	CREATE TABLE settings (
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		key     TEXT NOT NULL,
+		value   TEXT NOT NULL,
+		PRIMARY KEY (user_id, key)
+	);
+	`,
+	// 2: Zwei-Faktor (TOTP), Wiederherstellungscodes, Anmelde-Zwischenschritt
+	`
+	ALTER TABLE users ADD COLUMN totp_secret TEXT;
+	ALTER TABLE users ADD COLUMN totp_pending_secret TEXT;
+	ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE recovery_codes (
+		id        INTEGER PRIMARY KEY,
+		user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		code_hash TEXT NOT NULL,
+		used_at   INTEGER
+	);
+	CREATE INDEX recovery_codes_user ON recovery_codes(user_id);
+	CREATE TABLE login_challenges (
+		id         TEXT PRIMARY KEY,            -- SHA-256 des Tokens
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		expires_at INTEGER NOT NULL,
+		attempts   INTEGER NOT NULL DEFAULT 0
+	);
+	`,
+	// 3: Passkeys (WebAuthn)
+	`
+	ALTER TABLE users ADD COLUMN webauthn_user_id TEXT;
+	CREATE TABLE passkeys (
+		id           TEXT PRIMARY KEY,          -- Credential-ID (base64url)
+		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		public_key   BLOB NOT NULL,
+		counter      INTEGER NOT NULL DEFAULT 0,
+		transports   TEXT,
+		name         TEXT NOT NULL,
+		device_type  TEXT,
+		backed_up    INTEGER NOT NULL DEFAULT 0,
+		created_at   INTEGER NOT NULL,
+		last_used_at INTEGER
+	);
+	CREATE INDEX passkeys_user ON passkeys(user_id);
+	CREATE TABLE webauthn_challenges (
+		id         TEXT PRIMARY KEY,            -- SHA-256 des Cookie-Tokens
+		purpose    TEXT NOT NULL,               -- 'register' oder 'login'
+		user_id    INTEGER,
+		challenge  TEXT NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
+	`
+];
+
+let db: Database.Database | null = null;
+
+/** Öffnet die Datenbank beim ersten Zugriff und spielt fehlende Migrationen ein. */
+export function getDb(): Database.Database {
+	if (db) return db;
+
+	const path = DATABASE_PATH;
+	mkdirSync(dirname(path), { recursive: true });
+
+	const conn = new Database(path);
+	conn.pragma('journal_mode = WAL');
+	conn.pragma('foreign_keys = ON');
+	conn.pragma('busy_timeout = 5000');
+
+	const current = conn.pragma('user_version', { simple: true }) as number;
+	for (let i = current; i < migrations.length; i++) {
+		conn.transaction(() => {
+			conn.exec(migrations[i]);
+			conn.pragma(`user_version = ${i + 1}`);
+		})();
+		console.log(`[db] Migration ${i + 1} eingespielt`);
+	}
+
+	db = conn;
+	return db;
+}

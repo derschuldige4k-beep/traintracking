@@ -1,0 +1,28 @@
+services:
+  traintracking:
+    build: ./app
+    image: traintracking:local
+    container_name: traintracking
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      # Hinter dem Nginx Proxy Manager: echte Client-IP aus dem Header lesen (für die Fehlversuch-Sperre).
+      ADDRESS_HEADER: X-Forwarded-For
+      XFF_DEPTH: "1"
+    volumes:
+      - ./data:/data
+    networks:
+      - proxy-nw
+    # Bewusst KEIN "ports:" – die App ist nur über den Nginx Proxy Manager im Netzwerk proxy-nw erreichbar.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+networks:
+  proxy-nw:
+    external: true
