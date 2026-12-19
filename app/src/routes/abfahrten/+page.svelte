@@ -23,7 +23,12 @@
 	let filter = $state<string>('alle');
 	const present = $derived(CATEGORIES.filter((c) => data.departures.some((d) => d.category === c.id)));
 	const shown = $derived(filter === 'alle' ? data.departures : data.departures.filter((d) => d.category === filter));
-	const until = $derived(time(new Date(Date.parse(data.fetchedAt) + 60 * 60 * 1000).toISOString()));
+	// Transitous liefert immer mindestens 10 Abfahrten, nachts also auch spätere. Die kommen unter „Später“.
+	const hourEnd = $derived(Date.parse(data.fetchedAt) + 60 * 60 * 1000);
+	const soon = $derived(shown.filter((d) => Date.parse(d.scheduled) <= hourEnd));
+	const later = $derived(shown.filter((d) => Date.parse(d.scheduled) > hourEnd));
+	const trackLabel = (d: { track: string | null; category: string }) =>
+		d.category === 'bus' || d.category === 'ubahn' ? (/^\d/.test(d.track ?? '') ? `Steig ${d.track}` : d.track) : `Gl. ${d.track}`;
 
 	// svelte-ignore state_referenced_locally
 	let favorite = $state(data.stop.favorite);
@@ -55,7 +60,7 @@
 	</a>
 	<div class="title">
 		<h1>{data.stop.name}</h1>
-		<span class="sub">Abfahrten bis {until} · Stand {time(data.fetchedAt)}</span>
+		<span class="sub">Stand {time(data.fetchedAt)}</span>
 	</div>
 	<StarButton active={favorite} label={data.stop.name} onclick={star} />
 </div>
@@ -74,8 +79,22 @@
 {:else if shown.length === 0}
 	<p class="muted">In der nächsten Stunde fahren hier keine Verbindungen ab.</p>
 {:else}
+	{#if soon.length}
+		<h2 class="section">Nächste Stunde</h2>
+		{@render rows(soon)}
+	{:else}
+		<p class="muted">In der nächsten Stunde fährt hier nichts ab.</p>
+	{/if}
+	{#if later.length}
+		<h2 class="section">Später</h2>
+		{@render rows(later)}
+	{/if}
+	<p class="muted small">Einchecken folgt im nächsten Schritt.</p>
+{/if}
+
+{#snippet rows(list: typeof shown)}
 	<ul class="card list">
-		{#each shown as d (d.tripId + d.scheduled)}
+		{#each list as d (d.tripId + d.scheduled)}
 			<li class:cancelled={d.cancelled}>
 				<div class="time">
 					<span class="t">{time(d.scheduled)}</span>
@@ -95,13 +114,12 @@
 					<span class="info">{[d.number, d.agency].filter(Boolean).join(' · ')}</span>
 				</div>
 				{#if d.track}
-					<span class="track" class:changed={d.trackChanged} title={d.trackChanged ? 'Gleiswechsel' : undefined}>Gl. {d.track}</span>
+					<span class="track" class:changed={d.trackChanged} title={d.trackChanged ? 'Gleiswechsel' : undefined}>{trackLabel(d)}</span>
 				{/if}
 			</li>
 		{/each}
 	</ul>
-	<p class="muted small">Einchecken folgt im nächsten Schritt.</p>
-{/if}
+{/snippet}
 
 <button class="btn refresh" type="button" onclick={refresh} disabled={refreshing}>{refreshing ? 'Aktualisiere …' : 'Aktualisieren'}</button>
 
@@ -263,6 +281,11 @@
 	.cancelled .dir {
 		text-decoration: line-through;
 		color: var(--fg2);
+	}
+	.section {
+		font-size: 14px;
+		font-weight: 600;
+		margin: 4px 0 -4px;
 	}
 	.muted {
 		color: var(--fg2);

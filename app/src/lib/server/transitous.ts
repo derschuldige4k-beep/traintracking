@@ -175,6 +175,30 @@ type MotisStopTime = {
 	tripCancelled: boolean;
 };
 
+// Linienname ohne angehängte Zugnummer, z. B. „MEX12 (19384)“ → „MEX12“.
+function lineName(st: MotisStopTime): string {
+	const raw = (st.displayName || st.routeShortName || st.tripShortName || '?').trim();
+	return raw.replace(/\s*\(\d+\)$/, '') || raw;
+}
+
+// Zugnummer ohne führende Nullen; bei Bus, Tram und Sonstigem sind das meist interne Nummern.
+function tripNumber(st: MotisStopTime, category: Category): string {
+	if (!['fern', 'regio', 'sbahn'].includes(category)) return '';
+	const n = (st.tripShortName ?? '').trim().replace(/^0+(?=\d)/, '');
+	if (!n || n.length > 6 || lineName(st).includes(n)) return '';
+	return n;
+}
+
+export const shortName = (name: string) => name.replace(/\bHauptbahnhof\b/g, 'Hbf').replace(/\s{2,}/g, ' ').trim();
+
+// Manche Fahrpläne liefern nur „Hauptbahnhof“ als Ziel; dann den vollständigen Endhalt nehmen.
+function directionOf(st: MotisStopTime): string {
+	const head = (st.headsign ?? '').trim();
+	const to = (st.tripTo?.name ?? '').trim();
+	const pick = !head ? to : to && to !== head && to.endsWith(head) ? to : head;
+	return shortName(pick);
+}
+
 /** Abfahrten der nächsten Stunde. Koordinaten dienen als Rückfallebene, falls die Kennung nicht passt. */
 export async function departures(stopId: string, lat: number, lon: number, windowMin = 60): Promise<{ stopName: string; list: Departure[] }> {
 	const now = new Date();
@@ -200,14 +224,15 @@ export async function departures(stopId: string, lat: number, lon: number, windo
 		seen.add(key);
 
 		const actual = st.place.departure ?? scheduled;
-		const delayMin = st.realTime ? Math.round((Date.parse(actual) - Date.parse(scheduled)) / 60000) : null;
-		const line = (st.displayName || st.routeShortName || st.tripShortName || '?').trim();
+		// Wie auf der Anzeigetafel: Minuten der angezeigten Uhrzeiten vergleichen, Sekunden abschneiden.
+		const delayMin = st.realTime ? Math.floor(Date.parse(actual) / 60000) - Math.floor(Date.parse(scheduled) / 60000) : null;
+		const category = categoryOf(st.mode);
 		list.push({
 			tripId: st.tripId,
-			line,
-			number: st.tripShortName && st.tripShortName !== line ? st.tripShortName : '',
-			category: categoryOf(st.mode),
-			direction: st.headsign || st.tripTo?.name || '',
+			line: lineName(st),
+			number: tripNumber(st, category),
+			category,
+			direction: directionOf(st),
 			scheduled,
 			actual,
 			delayMin,
