@@ -71,6 +71,22 @@ const migrations: string[] = [
 		challenge  TEXT NOT NULL,
 		expires_at INTEGER NOT NULL
 	);
+	`,
+	// 4: Favoriten-Haltestellen
+	`
+	CREATE TABLE favorites (
+		id         INTEGER PRIMARY KEY,
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		provider   TEXT NOT NULL DEFAULT 'transitous',
+		stop_id    TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		lat        REAL NOT NULL,
+		lon        REAL NOT NULL,
+		kind       TEXT NOT NULL DEFAULT 'zug',   -- 'zug' oder 'bus' (für das Symbol)
+		sort       INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		UNIQUE (user_id, provider, stop_id)
+	);
 	`
 ];
 

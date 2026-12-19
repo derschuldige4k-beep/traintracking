@@ -1,5 +1,112 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+	import StopIcon from '#lib/components/StopIcon.svelte';
+	import StarButton from '#lib/components/StarButton.svelte';
+	import Attribution from '#lib/components/Attribution.svelte';
+	import { departuresUrl, formatDistance, toggleFavorite, type StopItem } from '#lib/stops.ts';
+
 	let { data } = $props();
+
+	// ---- Standort & Haltestellen in der Nähe ----
+	let position = $state<{ lat: number; lon: number; accuracy: number } | null>(null);
+	let nearby = $state<StopItem[]>([]);
+	let nearbyState = $state<'idle' | 'locating' | 'loading' | 'done' | 'error'>('idle');
+	let nearbyError = $state('');
+
+	async function loadNearby() {
+		if (!position) return;
+		nearbyState = 'loading';
+		const res = await fetch(`/api/haltestellen/naehe?lat=${position.lat}&lon=${position.lon}`);
+		const body = await res.json().catch(() => ({}));
+		if (!res.ok) {
+			nearbyState = 'error';
+			nearbyError = body.message ?? 'Haltestellen konnten nicht geladen werden.';
+			return;
+		}
+		nearby = body;
+		nearbyState = 'done';
+	}
+
+	function locate() {
+		if (!('geolocation' in navigator)) {
+			nearbyState = 'error';
+			nearbyError = 'Dieser Browser kann den Standort nicht bestimmen.';
+			return;
+		}
+		nearbyState = 'locating';
+		navigator.geolocation.getCurrentPosition(
+			(p) => {
+				position = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) };
+				loadNearby();
+			},
+			(err) => {
+				nearbyState = 'error';
+				nearbyError =
+					err.code === err.PERMISSION_DENIED
+						? 'Standortzugriff verweigert. Du kannst ihn in den Browser-Einstellungen für diese Seite erlauben.'
+						: 'Standort konnte nicht bestimmt werden.';
+			},
+			{ enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+		);
+	}
+
+	onMount(async () => {
+		// Nur automatisch orten, wenn der Zugriff schon erlaubt ist – sonst erst auf Knopfdruck fragen.
+		try {
+			const perm = await navigator.permissions?.query({ name: 'geolocation' });
+			if (perm?.state === 'granted') locate();
+		} catch {
+			/* Permissions-API nicht verfügbar */
+		}
+	});
+
+	// ---- Suche ----
+	let query = $state('');
+	let results = $state<StopItem[]>([]);
+	let searchState = $state<'idle' | 'loading' | 'done' | 'error'>('idle');
+	let searchError = $state('');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let searchSeq = 0;
+
+	function onInput() {
+		clearTimeout(timer);
+		if (query.trim().length < 2) {
+			results = [];
+			searchState = 'idle';
+			return;
+		}
+		timer = setTimeout(runSearch, 300);
+	}
+
+	async function runSearch() {
+		const seq = ++searchSeq;
+		searchState = 'loading';
+		const p = new URLSearchParams({ q: query.trim() });
+		if (position) {
+			p.set('lat', String(position.lat));
+			p.set('lon', String(position.lon));
+		}
+		const res = await fetch(`/api/haltestellen/suche?${p}`);
+		const body = await res.json().catch(() => ({}));
+		if (seq !== searchSeq) return; // veraltete Antwort
+		if (!res.ok) {
+			searchState = 'error';
+			searchError = body.message ?? 'Suche fehlgeschlagen.';
+			return;
+		}
+		results = body;
+		searchState = 'done';
+	}
+
+	// ---- Favoriten ----
+	async function star(s: StopItem) {
+		const now = await toggleFavorite(s);
+		for (const list of [nearby, results]) for (const x of list) if (x.id === s.id) x.favorite = now;
+		await invalidateAll();
+	}
+
+	const searching = $derived(query.trim().length >= 2);
 </script>
 
 <svelte:head><title>Start – TrainTracking</title></svelte:head>
@@ -23,21 +130,90 @@
 	</div>
 </div>
 
-<div class="search" aria-disabled="true">
-	<input type="search" placeholder="Bahnhof oder Haltestelle suchen" aria-label="Haltestelle suchen" disabled />
+<label class="search">
+	<span class="sr-only">Haltestelle suchen</span>
+	<input type="search" placeholder="Bahnhof oder Haltestelle suchen" bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" />
 	<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-</div>
+</label>
 
-<section class="card placeholder">
-	<h2>Bald hier</h2>
-	<p>Haltestellen in der Nähe, Favoriten und Abfahrten folgen in Schritt 2.</p>
-</section>
+{#if searching}
+	<section aria-live="polite">
+		<h2 class="section-title">Suchergebnisse</h2>
+		{#if searchState === 'loading' && results.length === 0}
+			<p class="muted">Suche …</p>
+		{:else if searchState === 'error'}
+			<div class="infobar error" role="alert"><span class="dot">!</span><span>{searchError}</span></div>
+		{:else if searchState === 'done' && results.length === 0}
+			<p class="muted">Keine Haltestelle gefunden.</p>
+		{:else}
+			{@render stopList(results)}
+		{/if}
+	</section>
+{:else}
+	{#if data.favorites.length > 0}
+		<section>
+			<h2 class="section-title">Favoriten</h2>
+			<div class="favs">
+				{#each data.favorites as f (f.id)}
+					<a class="card fav" href={departuresUrl(f)}>
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
+						<span class="fav-text">
+							<span class="fav-name">{f.name}</span>
+							<span class="fav-kind">{f.kind === 'zug' ? 'Bahnhof' : 'Haltestelle'}</span>
+						</span>
+					</a>
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	<section>
+		<div class="section-head">
+			<h2 class="section-title">In der Nähe</h2>
+			{#if position}<span class="muted small">GPS ±{position.accuracy} m</span>{/if}
+		</div>
+		{#if nearbyState === 'idle'}
+			<button class="btn locate" type="button" onclick={locate}>
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+				Standort verwenden
+			</button>
+		{:else if nearbyState === 'locating' || (nearbyState === 'loading' && nearby.length === 0)}
+			<p class="muted">{nearbyState === 'locating' ? 'Bestimme Standort …' : 'Lade Haltestellen …'}</p>
+		{:else if nearbyState === 'error'}
+			<div class="infobar error" role="alert"><span class="dot">!</span><span>{nearbyError}</span></div>
+			<button class="btn locate" type="button" onclick={locate}>Erneut versuchen</button>
+		{:else if nearby.length === 0}
+			<p class="muted">Keine Haltestellen im Umkreis von 1,5 km.</p>
+		{:else}
+			{@render stopList(nearby)}
+		{/if}
+	</section>
+{/if}
+
+<Attribution />
+
+{#snippet stopList(list: StopItem[])}
+	<ul class="card list">
+		{#each list as s (s.id)}
+			<li>
+				<a href={departuresUrl(s)}>
+					<StopIcon kind={s.kind} />
+					<span class="text">
+						<span class="name">{s.name}</span>
+						{#if s.lines}<span class="sub">{s.lines}</span>{/if}
+					</span>
+					{#if s.distance !== undefined}<span class="dist">{formatDistance(s.distance)}</span>{/if}
+				</a>
+				<StarButton active={!!s.favorite} label={s.name} onclick={() => star(s)} />
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <style>
 	header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		min-height: 44px;
 	}
 	.brand {
@@ -68,7 +244,6 @@
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--accent);
 		color: var(--fg2);
-		opacity: 0.7;
 	}
 	.search input {
 		flex: 1;
@@ -79,12 +254,108 @@
 		font: inherit;
 		outline: none;
 	}
-	.placeholder {
-		padding: 16px;
+	section {
+		display: flex;
+		flex-direction: column;
 	}
-	.placeholder p {
-		margin: 6px 0 0;
+	.section-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+	.muted {
 		color: var(--fg2);
 		font-size: 14px;
+		margin: 0;
+	}
+	.small {
+		font-size: 12px;
+	}
+	.favs {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.fav {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 56px;
+		padding: 8px 12px;
+		color: var(--fg);
+		text-decoration: none;
+	}
+	.fav svg {
+		flex: none;
+		color: var(--accent);
+	}
+	.fav-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.fav-name {
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fav-kind {
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.locate {
+		align-self: flex-start;
+	}
+	.list {
+		list-style: none;
+		margin: 0;
+		padding: 4px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.list li {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding-left: 10px;
+		border-radius: 6px;
+	}
+	.list li:hover {
+		background: var(--subtle);
+	}
+	.list a {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 0;
+		min-height: 44px;
+		color: var(--fg);
+		text-decoration: none;
+	}
+	.text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.name {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.sub {
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.dist {
+		font-size: 13px;
+		color: var(--fg2);
+		font-variant-numeric: tabular-nums;
+		flex: none;
 	}
 </style>

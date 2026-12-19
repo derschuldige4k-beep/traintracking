@@ -14,6 +14,10 @@ export const variables = defineEnvVars({
 		description: 'Einmaliger Code für die Ersteinrichtung (mind. 16 Zeichen)',
 		schema: (v) => v ?? ''
 	},
+	TRANSITOUS_URL: {
+		description: 'Adresse der Fahrplan-Schnittstelle (Transitous oder eigene MOTIS-Instanz)',
+		schema: (v) => (v || 'https://api.transitous.org').replace(/\/+$/, '')
+	},
 	SESSION_DAYS: {
 		description: 'Gültigkeit einer Anmeldung in Tagen (1–365)',
 		schema: (v) => {

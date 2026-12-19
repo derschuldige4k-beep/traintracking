@@ -1,0 +1,222 @@
+import { TRANSITOUS_URL } from '$app/env/private';
+
+/*
+  Anbindung an Transitous (MOTIS-API). Nutzungsbedingungen: https://transitous.org/api/
+  - User-Agent mit App-Name, Version und Kontakt (hier: das GitHub-Repository)
+  - Quellenangabe in der Oberfläche (siehe Attribution-Komponente)
+  Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
+*/
+
+const USER_AGENT = 'TrainTracking/0.2 (+https://github.com/derschuldige4k-beep/traintracking)';
+const TIMEOUT_MS = 8000;
+
+export class TransitousError extends Error {}
+
+// ---------- Zwischenspeicher ----------
+
+const cache = new Map<string, { until: number; value: unknown }>();
+const MAX_ENTRIES = 500;
+
+async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+	const hit = cache.get(key);
+	if (hit && hit.until > Date.now()) return hit.value as T;
+	const value = await load();
+	if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
+	cache.set(key, { until: Date.now() + ttlMs, value });
+	return value;
+}
+
+async function call<T>(path: string, params: Record<string, string | number | boolean | undefined>): Promise<T> {
+	const url = new URL(TRANSITOUS_URL + path);
+	for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
+
+	let res: Response;
+	try {
+		res = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+	} catch (e) {
+		console.warn(`[transitous] ${path} nicht erreichbar:`, (e as Error).message);
+		throw new TransitousError('Die Fahrplanauskunft ist gerade nicht erreichbar. Bitte gleich nochmal versuchen.');
+	}
+	if (!res.ok) {
+		console.warn(`[transitous] ${path} antwortet mit ${res.status}`);
+		throw new TransitousError(
+			res.status === 429 ? 'Zu viele Anfragen an die Fahrplanauskunft. Bitte kurz warten.' : `Die Fahrplanauskunft meldet einen Fehler (${res.status}).`
+		);
+	}
+	return (await res.json()) as T;
+}
+
+// ---------- Verkehrsmittel ----------
+
+export type Category = 'fern' | 'regio' | 'sbahn' | 'ubahn' | 'bus' | 'sonst';
+
+const MODE_CATEGORY: Record<string, Category> = {
+	HIGHSPEED_RAIL: 'fern',
+	LONG_DISTANCE: 'fern',
+	NIGHT_RAIL: 'fern',
+	REGIONAL_FAST_RAIL: 'regio',
+	REGIONAL_RAIL: 'regio',
+	RAIL: 'regio',
+	SUBURBAN: 'sbahn',
+	SUBWAY: 'ubahn',
+	METRO: 'ubahn',
+	TRAM: 'ubahn',
+	BUS: 'bus',
+	COACH: 'bus'
+};
+
+export const categoryOf = (mode: string | undefined): Category => MODE_CATEGORY[mode ?? ''] ?? 'sonst';
+
+const RAIL = new Set<Category>(['fern', 'regio', 'sbahn', 'ubahn']);
+export const kindOf = (modes: string[] | undefined): 'zug' | 'bus' =>
+	(modes ?? []).some((m) => RAIL.has(categoryOf(m))) ? 'zug' : 'bus';
+
+// ---------- Haltestellen ----------
+
+export type Stop = { id: string; name: string; lat: number; lon: number; kind: 'zug' | 'bus'; lines?: string; distance?: number };
+
+type MotisPlace = { name: string; stopId?: string; parentId?: string; lat: number; lon: number; modes?: string[]; importance?: number };
+type MotisMatch = { type: string; id: string; name: string; lat: number; lon: number; modes?: string[]; areas?: { name: string; default?: boolean }[] };
+
+function distanceM(aLat: number, aLon: number, bLat: number, bLon: number) {
+	const R = 6371000;
+	const dLat = ((bLat - aLat) * Math.PI) / 180;
+	const dLon = ((bLon - aLon) * Math.PI) / 180;
+	const x = Math.sin(dLat / 2) ** 2 + Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+	return Math.round(2 * R * Math.asin(Math.sqrt(x)));
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000; // ~100 m – reicht und schont den Zwischenspeicher
+
+/** Haltestellen im Umkreis von ca. 1,5 km, nächstgelegene zuerst. */
+export async function nearbyStops(lat: number, lon: number): Promise<Stop[]> {
+	const la = round3(lat);
+	const lo = round3(lon);
+	const dLat = 0.0135; // ~1,5 km
+	const dLon = 0.0135 / Math.cos((la * Math.PI) / 180);
+
+	const places = await cached(`near:${la},${lo}`, 10 * 60 * 1000, () =>
+		call<MotisPlace[]>('/api/v6/map/stops', {
+			// MOTIS nimmt min/max direkt als Unter-/Obergrenze: min = Südwest-, max = Nordost-Ecke.
+			min: `${(la - dLat).toFixed(5)},${(lo - dLon).toFixed(5)}`,
+			max: `${(la + dLat).toFixed(5)},${(lo + dLon).toFixed(5)}`,
+			grouped: true,
+			language: 'de'
+		})
+	);
+
+	// Bahnsteige derselben Station zusammenfassen (gleicher Name), nächstgelegenen behalten.
+	const byName = new Map<string, Stop>();
+	for (const p of places) {
+		if (!p.stopId) continue;
+		const stop: Stop = { id: p.parentId ?? p.stopId, name: p.name, lat: p.lat, lon: p.lon, kind: kindOf(p.modes), distance: distanceM(lat, lon, p.lat, p.lon) };
+		const prev = byName.get(p.name);
+		if (!prev || stop.distance! < prev.distance! || (prev.kind === 'bus' && stop.kind === 'zug')) {
+			if (prev?.kind === 'zug') stop.kind = 'zug';
+			byName.set(p.name, stop);
+		}
+	}
+	return [...byName.values()].sort((a, b) => a.distance! - b.distance!).slice(0, 10);
+}
+
+/** Suche nach Haltestellen per Name, optional bevorzugt in der Nähe. */
+export async function searchStops(text: string, near?: { lat: number; lon: number }): Promise<Stop[]> {
+	const q = text.trim().slice(0, 80);
+	if (q.length < 2) return [];
+	const place = near ? `${round3(near.lat)},${round3(near.lon)}` : undefined;
+	const matches = await cached(`search:${q.toLowerCase()}:${place ?? ''}`, 60 * 60 * 1000, () =>
+		call<MotisMatch[]>('/api/v1/geocode', { text: q, type: 'STOP', language: 'de', numResults: 8, place })
+	);
+	return matches
+		.filter((m) => m.type === 'STOP')
+		.map((m) => {
+			const area = m.areas?.find((a) => a.default)?.name;
+			return {
+				id: m.id,
+				name: m.name,
+				lat: m.lat,
+				lon: m.lon,
+				kind: kindOf(m.modes),
+				lines: area && !m.name.includes(area) ? area : undefined,
+				distance: near ? distanceM(near.lat, near.lon, m.lat, m.lon) : undefined
+			};
+		});
+}
+
+// ---------- Abfahrten ----------
+
+export type Departure = {
+	tripId: string;
+	line: string;
+	number: string;
+	category: Category;
+	direction: string;
+	scheduled: string; // ISO
+	actual: string; // ISO
+	delayMin: number | null; // null = keine Echtzeitdaten
+	track: string | null;
+	trackChanged: boolean;
+	cancelled: boolean;
+	agency: string;
+};
+
+type MotisStopTime = {
+	place: MotisPlace & { departure?: string; scheduledDeparture?: string; track?: string; scheduledTrack?: string; cancelled?: boolean };
+	mode: string;
+	realTime: boolean;
+	headsign: string;
+	tripTo?: { name: string };
+	agencyName: string;
+	tripId: string;
+	routeShortName: string;
+	tripShortName: string;
+	displayName?: string;
+	cancelled: boolean;
+	tripCancelled: boolean;
+};
+
+/** Abfahrten der nächsten Stunde. Koordinaten dienen als Rückfallebene, falls die Kennung nicht passt. */
+export async function departures(stopId: string, lat: number, lon: number, windowMin = 60): Promise<{ stopName: string; list: Departure[] }> {
+	const now = new Date();
+	const data = await cached(`dep:${stopId}:${Math.floor(now.getTime() / 30000)}`, 30 * 1000, () =>
+		call<{ stopTimes: MotisStopTime[]; place?: { name?: string } }>('/api/v6/stoptimes', {
+			stopId,
+			center: `${lat},${lon}`,
+			time: now.toISOString(),
+			window: windowMin * 60,
+			n: 10,
+			language: 'de',
+			withAlerts: false
+		})
+	);
+
+	const list: Departure[] = [];
+	const seen = new Set<string>();
+	for (const st of data.stopTimes ?? []) {
+		const scheduled = st.place.scheduledDeparture ?? st.place.departure;
+		if (!scheduled) continue;
+		const key = `${st.tripId}|${scheduled}`;
+		if (seen.has(key)) continue; // gleiche Fahrt über mehrere Bahnsteige
+		seen.add(key);
+
+		const actual = st.place.departure ?? scheduled;
+		const delayMin = st.realTime ? Math.round((Date.parse(actual) - Date.parse(scheduled)) / 60000) : null;
+		const line = (st.displayName || st.routeShortName || st.tripShortName || '?').trim();
+		list.push({
+			tripId: st.tripId,
+			line,
+			number: st.tripShortName && st.tripShortName !== line ? st.tripShortName : '',
+			category: categoryOf(st.mode),
+			direction: st.headsign || st.tripTo?.name || '',
+			scheduled,
+			actual,
+			delayMin,
+			track: st.place.track ?? st.place.scheduledTrack ?? null,
+			trackChanged: !!(st.place.track && st.place.scheduledTrack && st.place.track !== st.place.scheduledTrack),
+			cancelled: !!(st.cancelled || st.tripCancelled || st.place.cancelled),
+			agency: st.agencyName ?? ''
+		});
+	}
+	list.sort((a, b) => Date.parse(a.scheduled) - Date.parse(b.scheduled));
+	return { stopName: data.place?.name ?? '', list };
+}
