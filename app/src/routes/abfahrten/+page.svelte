@@ -103,7 +103,7 @@
 					{:else if d.delayMin === null}
 						<span class="delay none">Plan</span>
 					{:else if d.delayMin > 0}
-						<span class="delay late">+{d.delayMin}</span>
+						<span class="delay late">{time(d.actual)} (+{d.delayMin})</span>
 					{:else}
 						<span class="delay ok">pünktl.</span>
 					{/if}
@@ -201,13 +201,13 @@
 	.list li {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		padding: 7px 10px;
 		min-height: 44px;
 		border-radius: 6px;
 	}
 	.time {
-		width: 50px;
+		width: 74px;
 		flex: none;
 		display: flex;
 		flex-direction: column;
@@ -218,6 +218,8 @@
 	}
 	.delay {
 		font-size: 12px;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 	}
 	.delay.ok {

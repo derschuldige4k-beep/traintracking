@@ -192,11 +192,14 @@ function tripNumber(st: MotisStopTime, category: Category): string {
 export const shortName = (name: string) => name.replace(/\bHauptbahnhof\b/g, 'Hbf').replace(/\s{2,}/g, ' ').trim();
 
 // Manche Fahrpläne liefern nur „Hauptbahnhof“ als Ziel; dann den vollständigen Endhalt nehmen.
+// Verglichen wird in Kurzform, damit „Hauptbahnhof“ auch zu „Tübingen Hbf“ passt.
+const GENERIC = new Set(['hbf', 'bahnhof', 'bf', 'zob']);
 function directionOf(st: MotisStopTime): string {
-	const head = (st.headsign ?? '').trim();
-	const to = (st.tripTo?.name ?? '').trim();
-	const pick = !head ? to : to && to !== head && to.endsWith(head) ? to : head;
-	return shortName(pick);
+	const head = shortName(st.headsign ?? '');
+	const to = shortName(st.tripTo?.name ?? '');
+	if (!head) return to;
+	if (to && to !== head && (to.endsWith(head) || GENERIC.has(head.toLowerCase()))) return to;
+	return head;
 }
 
 /** Abfahrten der nächsten Stunde. Koordinaten dienen als Rückfallebene, falls die Kennung nicht passt. */
