@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { listFavorites } from '#lib/server/favorites.ts';
+import { favoriteIds, listFavorites } from '#lib/server/favorites.ts';
 import { activeCheckin, autoCheckoutDue, lastFinished } from '#lib/server/checkins.ts';
+import { recentStations } from '#lib/server/suggestions.ts';
 
 /** Aktuelle Stunde (0–23) in deutscher Zeit. */
 function berlinHour(now = new Date()): number {
@@ -24,6 +25,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		greeting,
 		favorites: listFavorites(userId),
+		recent: (() => {
+			const fav = favoriteIds(userId);
+			return recentStations(userId).map((r) => ({ ...r, favorite: fav.has(r.id) }));
+		})(),
 		active,
 		flash: flash === 'gespeichert' || flash === 'verworfen' ? flash : null,
 		last: recent && !active ? { line: recent.line, to: recent.to_name, auto: !!recent.auto_checkout } : null

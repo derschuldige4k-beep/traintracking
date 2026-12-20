@@ -10,7 +10,8 @@
 	const board = $derived(data.trip && data.boardIdx >= 0 ? data.trip.stops[data.boardIdx] : null);
 	const later = $derived(data.trip && data.boardIdx >= 0 ? data.trip.stops.slice(data.boardIdx + 1) : []);
 
-	let ziel = $state<string>('');
+	// svelte-ignore state_referenced_locally
+	let ziel = $state<string>(data.zielKey ?? '');
 	let busy = $state(false);
 	const zielStop = $derived(later.find((s) => key(s) === ziel));
 	const zielName = $derived(zielStop?.name);

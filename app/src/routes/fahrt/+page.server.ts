@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { activeCheckin, addPastTrip, checkIn, CheckinError, findStop } from '#lib/server/checkins.ts';
 import { trip, TransitousError } from '#lib/server/transitous.ts';
-import { isoTime, stopId, tripId } from '#lib/server/validate.ts';
+import { coords, isoTime, stopId, tripId } from '#lib/server/validate.ts';
 
 function params(get: (k: string) => FormDataEntryValue | string | null) {
 	const t = tripId(get('trip'));
@@ -21,10 +21,27 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	try {
 		const t = await trip(p.t);
 		const boardIdx = findStop(t.stops, p.s, p.time, 'dep');
-		return { query: p, trip: t, boardIdx, active: activeInfo, error: boardIdx < 0 ? 'Der Einstiegshalt wurde in dieser Fahrt nicht gefunden.' : null };
+		// Ausstieg vorauswählen (z. B. aus einem Vorschlag): nächster Halt hinter dem Einstieg im Umkreis von 600 m
+		let zielKey: string | null = null;
+		const z = url.searchParams.has('zlat') ? coords(url.searchParams.get('zlat'), url.searchParams.get('zlon')) : null;
+		if (z && boardIdx >= 0) {
+			let best = -1;
+			let bestD = 600;
+			t.stops.forEach((s, i) => {
+				if (i <= boardIdx || s.cancelled || s.noExit || !s.arrScheduled) return;
+				const k = Math.cos((z.lat * Math.PI) / 180);
+				const d = Math.hypot((s.lat - z.lat) * 111320, (s.lon - z.lon) * 111320 * k);
+				if (d < bestD) {
+					bestD = d;
+					best = i;
+				}
+			});
+			if (best >= 0) zielKey = JSON.stringify([t.stops[best].stopId, t.stops[best].arrScheduled]);
+		}
+		return { query: p, trip: t, boardIdx, zielKey, active: activeInfo, error: boardIdx < 0 ? 'Der Einstiegshalt wurde in dieser Fahrt nicht gefunden.' : null };
 	} catch (e) {
 		if (!(e instanceof TransitousError)) throw e;
-		return { query: p, trip: null, boardIdx: -1, active: activeInfo, error: e.message };
+		return { query: p, trip: null, boardIdx: -1, zielKey: null, active: activeInfo, error: e.message };
 	}
 };
 

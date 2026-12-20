@@ -105,14 +105,15 @@ function insertTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: numb
 			`INSERT INTO checkins (user_id, status, trip_id, line, number, category, agency, direction,
 				from_stop_id, from_name, from_lat, from_lon, dep_scheduled, dep_actual, dep_track, dep_track_scheduled,
 				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m, geometry,
-				checked_in_at, checked_out_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				from_station_id, to_station_id, checked_in_at, checked_out_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			userId, status, t.tripId, t.line, t.number, t.category, t.agency, t.direction,
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e?.stopId ?? null, e?.name ?? null, e?.lat ?? null, e?.lon ?? null, e?.arrScheduled ?? null, e?.arrActual ?? null, e?.track ?? null, e?.trackScheduled ?? null,
 			route?.distance ?? null, route?.geometry ?? null,
+			b.parentId ?? b.stopId, e ? (e.parentId ?? e.stopId) : null,
 			now, status === 'fertig' ? now : null, now
 		);
 	return Number(res.lastInsertRowid);
@@ -141,12 +142,12 @@ export function setTripStops(userId: number, id: number, t: TripInfo, boardIdx: 
 		.prepare(
 			`UPDATE checkins SET from_stop_id = ?, from_name = ?, from_lat = ?, from_lon = ?, dep_scheduled = ?, dep_actual = ?, dep_track = ?, dep_track_scheduled = ?,
 				to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?, arr_track = ?, arr_track_scheduled = ?,
-				distance_m = ?, geometry = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
+				distance_m = ?, geometry = ?, from_station_id = ?, to_station_id = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
 		)
 		.run(
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled,
-			...Object.values(routeBetween(t, boardIdx, exitIdx)), Date.now(), userId, id
+			...Object.values(routeBetween(t, boardIdx, exitIdx)), b.parentId ?? b.stopId, e.parentId ?? e.stopId, Date.now(), userId, id
 		);
 }
 
@@ -190,9 +191,9 @@ export async function setDestination(userId: number, stopId: string, arrSchedule
 	getDb()
 		.prepare(
 			`UPDATE checkins SET to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?,
-				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, updated_at = ? WHERE id = ?`
+				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, to_station_id = ?, updated_at = ? WHERE id = ?`
 		)
-		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), Date.now(), c.id);
+		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), e.parentId ?? e.stopId, Date.now(), c.id);
 }
 
 /** Auschecken: Fahrt wird als abgeschlossen gespeichert. Braucht einen Ausstieg. */

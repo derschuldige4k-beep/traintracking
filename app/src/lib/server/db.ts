@@ -130,6 +130,11 @@ const migrations: string[] = [
 	// 6: Streckenverlauf (Google-Polyline, Genauigkeit 5). NULL = noch nicht versucht, '' = nicht verfügbar.
 	`
 	ALTER TABLE checkins ADD COLUMN geometry TEXT;
+	`,
+	// 7: Stations-Kennung (übergeordnete Haltestelle statt einzelner Bahnsteig) für Abfahrten und Vorschläge.
+	`
+	ALTER TABLE checkins ADD COLUMN from_station_id TEXT;
+	ALTER TABLE checkins ADD COLUMN to_station_id TEXT;
 	`
 ];
 

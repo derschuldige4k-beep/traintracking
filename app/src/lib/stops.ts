@@ -34,5 +34,5 @@ export async function toggleFavorite(s: StopItem): Promise<boolean> {
 }
 
 /** Link zur Fahrt-Seite (Einchecken) für eine Abfahrt. */
-export const tripUrl = (d: { tripId: string; stopId: string; scheduled: string }) =>
-	`/fahrt?${new URLSearchParams({ trip: d.tripId, stop: d.stopId, time: d.scheduled })}`;
+export const tripUrl = (d: { tripId: string; stopId: string; scheduled: string }, ziel?: { lat: number; lon: number }) =>
+	`/fahrt?${new URLSearchParams({ trip: d.tripId, stop: d.stopId, time: d.scheduled, ...(ziel ? { zlat: String(ziel.lat), zlon: String(ziel.lon) } : {}) })}`;

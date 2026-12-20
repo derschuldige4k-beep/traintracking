@@ -1,12 +1,13 @@
 <script lang="ts">
 	import LineBadge from '#lib/components/LineBadge.svelte';
-	import { delayMin, hm } from '#lib/lines.ts';
+	import { delayMin, hm, trackLabel } from '#lib/lines.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StopIcon from '#lib/components/StopIcon.svelte';
 	import StarButton from '#lib/components/StarButton.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
-	import { departuresUrl, formatDistance, toggleFavorite, type StopItem } from '#lib/stops.ts';
+	import { departuresUrl, formatDistance, toggleFavorite, tripUrl, type StopItem } from '#lib/stops.ts';
+	import type { Suggestion } from '#lib/server/suggestions.ts';
 
 	let { data } = $props();
 
@@ -53,7 +54,37 @@
 		);
 	}
 
+	// ---- Vorschläge (nachgeladen, damit die Startseite sofort erscheint) ----
+	let suggestions = $state<Suggestion[]>([]);
+	let suggState = $state<'idle' | 'loading' | 'done'>('idle');
+	let suggWithPos = false;
+	async function loadSuggestions() {
+		if (data.active) return;
+		const p = new URLSearchParams();
+		if (position) {
+			p.set('lat', String(position.lat));
+			p.set('lon', String(position.lon));
+			suggWithPos = true;
+		}
+		if (suggState === 'idle') suggState = 'loading';
+		try {
+			const res = await fetch(`/api/vorschlaege?${p}`);
+			if (res.ok) suggestions = await res.json();
+		} finally {
+			suggState = 'done';
+		}
+	}
+	// Sobald der Standort bekannt ist, Vorschläge einmal mit Standort neu berechnen
+	$effect(() => {
+		if (position && !suggWithPos && suggState === 'done') loadSuggestions();
+	});
+	const suggHref = (s: Suggestion) =>
+		s.departure ? tripUrl(s.departure, s.to) : s.from.id ? departuresUrl({ id: s.from.id, name: s.from.name, lat: s.from.lat, lon: s.from.lon, kind: s.category === 'bus' ? 'bus' : 'zug' }) : null;
+	const reasonText = (s: Suggestion) =>
+		s.reason === 'ankunft' ? 'Weiter ab deinem letzten Ziel' : s.reason === 'standort' ? 'In deiner Nähe' : `${s.count}× um diese Zeit gefahren`;
+
 	onMount(async () => {
+		loadSuggestions();
 		// Nur automatisch orten, wenn der Zugriff schon erlaubt ist – sonst erst auf Knopfdruck fragen.
 		try {
 			const perm = await navigator.permissions?.query({ name: 'geolocation' });
@@ -104,7 +135,7 @@
 	// ---- Favoriten ----
 	async function star(s: StopItem) {
 		const now = await toggleFavorite(s);
-		for (const list of [nearby, results]) for (const x of list) if (x.id === s.id) x.favorite = now;
+		for (const list of [nearby, results, data.recent]) for (const x of list) if (x.id === s.id) x.favorite = now;
 		await invalidateAll();
 	}
 
@@ -176,6 +207,36 @@
 		{/if}
 	</section>
 {:else}
+	{#if !data.active && (suggState === 'loading' || suggestions.length > 0)}
+		<section aria-live="polite">
+			<h2 class="section-title">Vorschläge</h2>
+			{#if suggState === 'loading'}
+				<p class="muted">Suche passende Verbindungen …</p>
+			{:else}
+				<div class="suggs">
+					{#each suggestions as s (s.from.name + s.to.name + s.line)}
+						{@const href = suggHref(s)}
+						{@const d = s.departure}
+						<svelte:element this={href ? 'a' : 'div'} class="card sugg" {href}>
+							<span class="sugg-top">
+								<LineBadge line={d?.line ?? s.line} category={d?.category ?? s.category} />
+								<span class="sugg-route">{s.from.name} → {s.to.name}</span>
+							</span>
+							<span class="sugg-sub">
+								{#if d}
+									ab <strong>{hm(d.scheduled)}</strong>{#if d.delayMin !== null && d.delayMin > 0}{' '}<span class="late">{hm(d.actual)} (+{d.delayMin})</span>{/if}{#if d.track}{` · ${trackLabel(d.track, d.category)}`}{/if}
+								{:else}
+									meist gegen {s.typical} · gerade keine passende Abfahrt
+								{/if}
+							</span>
+							<span class="sugg-why">{reasonText(s)}</span>
+						</svelte:element>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	{/if}
+
 	{#if data.favorites.length > 0}
 		<section>
 			<h2 class="section-title">Favoriten</h2>
@@ -190,6 +251,13 @@
 					</a>
 				{/each}
 			</div>
+		</section>
+	{/if}
+
+	{#if data.recent.length > 0}
+		<section>
+			<h2 class="section-title">Zuletzt eingecheckt</h2>
+			{@render stopList(data.recent)}
 		</section>
 	{/if}
 
@@ -237,6 +305,41 @@
 {/snippet}
 
 <style>
+	.suggs {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.sugg {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 10px 14px;
+		color: inherit;
+		text-decoration: none;
+	}
+	a.sugg:hover {
+		background: var(--subtle);
+	}
+	.sugg-top {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		min-width: 0;
+	}
+	.sugg-route {
+		font-weight: 600;
+		min-width: 0;
+		overflow-wrap: break-word;
+	}
+	.sugg-sub {
+		font-size: 14px;
+		font-variant-numeric: tabular-nums;
+	}
+	.sugg-why {
+		font-size: 12px;
+		color: var(--fg2);
+	}
 	.current {
 		position: relative;
 		display: flex;
