@@ -8,6 +8,16 @@
 	let busy = $state(false);
 	// svelte-ignore state_referenced_locally
 	const v = $state({ ...values });
+
+	// „Tatsächlich“ beim ersten Antippen mit der Planzeit vorbelegen, damit nur die Uhrzeit geändert werden muss.
+	// Unangetastet bleibt das Feld leer (= keine Echtzeit). Direkt am Element setzen, damit der Picker den Wert schon sieht.
+	function prefill(e: Event, actual: 'dep_actual' | 'arr_actual', planned: 'dep_scheduled' | 'arr_scheduled') {
+		const el = e.currentTarget as HTMLInputElement;
+		if (!v[actual] && v[planned]) {
+			el.value = v[planned];
+			v[actual] = v[planned];
+		}
+	}
 </script>
 
 <form
@@ -46,7 +56,10 @@
 		<div class="field"><label for="from_name">Halt *</label><input id="from_name" name="from_name" required maxlength="120" bind:value={v.from_name} /></div>
 		<div class="grid times">
 			<div class="field"><label for="dep_scheduled">Abfahrt laut Plan *</label><input id="dep_scheduled" name="dep_scheduled" type="datetime-local" required bind:value={v.dep_scheduled} /></div>
-			<div class="field"><label for="dep_actual">Tatsächlich</label><input id="dep_actual" name="dep_actual" type="datetime-local" bind:value={v.dep_actual} /></div>
+			<div class="field">
+				<span class="lab"><label for="dep_actual">Tatsächlich</label>{#if v.dep_actual}<button type="button" class="clear" onclick={() => (v.dep_actual = '')}>leeren</button>{/if}</span>
+				<input id="dep_actual" name="dep_actual" type="datetime-local" bind:value={v.dep_actual} onpointerdown={(e) => prefill(e, 'dep_actual', 'dep_scheduled')} onfocus={(e) => prefill(e, 'dep_actual', 'dep_scheduled')} />
+			</div>
 		</div>
 		<div class="field short"><label for="dep_track">Gleis/Steig</label><input id="dep_track" name="dep_track" maxlength="10" bind:value={v.dep_track} /></div>
 	</fieldset>
@@ -56,7 +69,10 @@
 		<div class="field"><label for="to_name">Halt *</label><input id="to_name" name="to_name" required maxlength="120" bind:value={v.to_name} /></div>
 		<div class="grid times">
 			<div class="field"><label for="arr_scheduled">Ankunft laut Plan *</label><input id="arr_scheduled" name="arr_scheduled" type="datetime-local" required bind:value={v.arr_scheduled} /></div>
-			<div class="field"><label for="arr_actual">Tatsächlich</label><input id="arr_actual" name="arr_actual" type="datetime-local" bind:value={v.arr_actual} /></div>
+			<div class="field">
+				<span class="lab"><label for="arr_actual">Tatsächlich</label>{#if v.arr_actual}<button type="button" class="clear" onclick={() => (v.arr_actual = '')}>leeren</button>{/if}</span>
+				<input id="arr_actual" name="arr_actual" type="datetime-local" bind:value={v.arr_actual} onpointerdown={(e) => prefill(e, 'arr_actual', 'arr_scheduled')} onfocus={(e) => prefill(e, 'arr_actual', 'arr_scheduled')} />
+			</div>
 		</div>
 		<div class="field short"><label for="arr_track">Gleis/Steig</label><input id="arr_track" name="arr_track" maxlength="10" bind:value={v.arr_track} /></div>
 	</fieldset>
@@ -68,7 +84,7 @@
 			<div class="field"><label for="direction">Richtung</label><input id="direction" name="direction" maxlength="120" bind:value={v.direction} placeholder="Endhalt der Linie" /></div>
 		</div>
 		<div class="field"><label for="note">Notiz</label><textarea id="note" name="note" rows="3" maxlength="1000" bind:value={v.note}></textarea></div>
-		<span class="hint">„Tatsächlich“ leer lassen, wenn keine Echtzeit bekannt ist. Dann zählt die Fahrt nicht zur Pünktlichkeit.</span>
+		<span class="hint">„Tatsächlich“ übernimmt beim Antippen die Planzeit. Leer lassen, wenn keine Echtzeit bekannt ist; dann zählt die Fahrt nicht zur Pünktlichkeit.</span>
 	</fieldset>
 
 	<button class="btn primary" type="submit" disabled={busy}>{busy ? 'Speichere …' : submitLabel}</button>
@@ -104,6 +120,25 @@
 		.times {
 			grid-template-columns: 1fr;
 		}
+	}
+	.lab {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.lab label {
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.clear {
+		border: 0;
+		background: none;
+		padding: 0;
+		color: var(--accent);
+		font: inherit;
+		font-size: 13px;
+		cursor: pointer;
 	}
 	.short {
 		max-width: 50%;
