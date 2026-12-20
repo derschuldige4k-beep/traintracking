@@ -1,15 +1,27 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkOut, CheckinError, refreshActive, routeBetween, setDestination, setNote, undoCheckin } from '#lib/server/checkins.ts';
-import { TransitousError } from '#lib/server/transitous.ts';
-import { isoTime, stopId } from '#lib/server/validate.ts';
+import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkIn, lastFinished, checkOut, CheckinError, findStop, refreshActive, routeBetween, setDestination, setNote, undoCheckin } from '#lib/server/checkins.ts';
+import { badgesOfTrip, newPlaceInfo } from '#lib/server/collect.ts';
+import { getDb } from '#lib/server/db.ts';
+import { trip, TransitousError } from '#lib/server/transitous.ts';
+import { isoTime, stopId, tripId } from '#lib/server/validate.ts';
 
-export const load: PageServerLoad = async ({ locals }) => {
+const RAIL = ['fern', 'regio', 'sbahn'];
+
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const userId = locals.user!.id;
 	await autoCheckoutDue(userId);
 	const r = await refreshActive(userId);
 	if (!r) redirect(303, '/');
+	const c = r.checkin;
+	const rail = RAIL.includes(c.category);
+	const prev = url.searchParams.has('anschluss') ? lastFinished(userId) : null;
 	return {
+		// nach dem Umstieg: mit der vorigen Fahrt erreichte Abzeichen
+		newBadges: prev ? badgesOfTrip(userId, prev.id).map((b) => ({ id: b.id, icon: b.icon, title: b.title })) : [],
+		// „Neuer Bahnhof!“: Einstieg bzw. Ausstieg zum ersten Mal
+		newFrom: newPlaceInfo(userId, c.id, c.from_name, c.from_lat, c.from_lon, c.from_stop_id, rail),
+		newTo: c.to_stop_id ? newPlaceInfo(userId, c.id, c.to_name ?? '', c.to_lat, c.to_lon, c.to_stop_id, rail) : null,
 		checkin: r.checkin,
 		trip: r.trip ? { category: r.trip.category, cancelled: r.trip.cancelled, realtime: r.trip.realtime } : null,
 		stops: r.trip?.stops ?? [],
@@ -56,6 +68,39 @@ export const actions: Actions = {
 			return failWith(e);
 		}
 		redirect(303, '/?fahrt=gespeichert');
+	},
+	// Anschluss: laufende Fahrt am gewählten Ausstieg beenden und direkt in den Anschluss einchecken
+	anschluss: async ({ request, locals }) => {
+		const userId = locals.user!.id;
+		let pick: unknown[] = [];
+		try {
+			const v = JSON.parse(String((await request.formData()).get('pick') ?? ''));
+			if (Array.isArray(v)) pick = v;
+		} catch {
+			/* ungültig */
+		}
+		const t = tripId(pick[0]);
+		const s = stopId(pick[1]);
+		const time = isoTime(pick[2]);
+		if (!t || !s || !time) return fail(400, { message: 'Anschluss fehlt oder ist ungültig.' });
+		try {
+			const next = await trip(t);
+			const boardIdx = findStop(next.stops, s, time, 'dep');
+			if (boardIdx < 0) return fail(400, { message: 'Der Halt wurde in dieser Fahrt nicht gefunden.' });
+			const db = getDb();
+			db.transaction(() => {
+				const cur = checkOut(userId);
+				// nur am eigenen Ausstieg (gleicher Bahnhof, max. 600 m Fußweg)
+				const b = next.stops[boardIdx];
+				const k = Math.cos((b.lat * Math.PI) / 180);
+				if (cur.to_lat == null || cur.to_lon == null || Math.hypot((b.lat - cur.to_lat) * 111320, (b.lon - cur.to_lon) * 111320 * k) > 600)
+					throw new CheckinError('Der Anschluss fährt nicht an deinem Ausstieg ab.');
+				checkIn(userId, next, boardIdx, null);
+			})();
+		} catch (e) {
+			return failWith(e);
+		}
+		redirect(303, '/unterwegs?anschluss');
 	},
 	rueckgaengig: async ({ locals }) => {
 		undoCheckin(locals.user!.id);

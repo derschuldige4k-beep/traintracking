@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
@@ -74,6 +75,51 @@
 	let note = $state(c.note);
 	let noteOpen = $state(false);
 
+	// Anschlüsse am Ausstieg: ab 30 Minuten vor der Ankunft automatisch, vorher auf Wunsch
+	type Conn = { tripId: string; stopId: string; line: string; number: string; category: string; direction: string; scheduled: string; actual: string; delayMin: number | null; track: string | null; trackChanged: boolean; cancelled: boolean; umstieg: number };
+	let connOpen = $state(false);
+	const connAuto = $derived(hasExit && Number.isFinite(arr) && now >= arr - 30 * 60000);
+	const connShown = $derived(hasExit && (connAuto || connOpen));
+	let conns = $state<Conn[] | null>(null);
+	let connError = $state<string | null>(null);
+	let connLoading = $state(false);
+	let connFor = '';
+	async function loadConns() {
+		connLoading = true;
+		try {
+			const r = await fetch('/api/anschluss', { headers: { accept: 'application/json' } });
+			const j = await r.json();
+			conns = j.list ?? [];
+			connError = j.error ?? null;
+		} catch {
+			connError = 'Anschlüsse konnten nicht geladen werden.';
+		} finally {
+			connLoading = false;
+		}
+	}
+	$effect(() => {
+		if (!connShown) return;
+		// neu laden, wenn sich der Ausstieg ändert, sonst alle 90 Sekunden
+		const k = `${c.to_stop_id}|${c.arr_scheduled}`;
+		if (k !== connFor) {
+			connFor = k;
+			conns = null;
+			loadConns();
+		}
+		const iv = setInterval(() => document.visibilityState === 'visible' && loadConns(), 90_000);
+		return () => clearInterval(iv);
+	});
+	// Kurzliste: die zwei zuletzt verpassten und die nächsten 6 erreichbaren Abfahrten
+	let connAll = $state(false);
+	const connList = $derived.by(() => {
+		if (!conns || connAll) return conns ?? [];
+		const gone = conns.filter((d) => d.umstieg < 0).slice(-2);
+		const ok = conns.filter((d) => d.umstieg >= 0).slice(0, 6);
+		return [...gone, ...ok];
+	});
+	const umstiegLabel = (m: number) => (m < 0 ? 'schon weg' : m === 0 ? 'sofort' : `${m} Min.`);
+	let switching = $state(false);
+
 	function confirmUndo(e: Event) {
 		if (!confirm('Check-in rückgängig machen? Die Fahrt wird nicht gespeichert.')) e.preventDefault();
 	}
@@ -101,6 +147,21 @@
 {/if}
 {#if form?.message}
 	<div class="infobar error" role="alert"><span class="dot">!</span><span>{form.message}</span></div>
+{/if}
+{#if page.url.searchParams.has('anschluss')}
+	<div class="infobar success" role="status"><span class="dot" aria-hidden="true">✓</span><span>Umgestiegen. Die vorige Fahrt ist gespeichert{hasExit ? '' : ' – wähle jetzt deinen Ausstieg'}.</span></div>
+{/if}
+{#each data.newBadges as b (b.id)}
+	<a class="infobar newplace" href="/sammlung"><span class="emo" aria-hidden="true">{b.icon}</span><div><strong>Neues Abzeichen</strong><small>{b.title}</small></div></a>
+{/each}
+{#if data.newFrom}
+	<div class="infobar newplace" role="status">
+		<span class="emo" aria-hidden="true">🎉</span>
+		<div>
+			<strong>{data.newFrom.rail ? 'Neuer Bahnhof!' : 'Neue Haltestelle!'}</strong>
+			<small>{c.from_name} ist {data.newFrom.rail ? 'dein' : 'deine'} {data.newFrom.number}. {data.newFrom.rail ? 'Bahnhof' : 'Haltestelle'}.{#if data.newFrom.region}{' '}Zum ersten Mal in {data.newFrom.region}!{/if}</small>
+		</div>
+	</div>
 {/if}
 
 <section class="card journey">
@@ -136,6 +197,52 @@
 		{/if}
 	</div>
 </section>
+
+{#if data.newTo && hasExit}
+	<div class="infobar newplace" role="status">
+		<span class="emo" aria-hidden="true">✨</span>
+		<div>
+			<strong>Ziel ist neu für dich</strong>
+			<small>{c.to_name} wird {data.newTo.rail ? 'dein' : 'deine'} {data.newTo.number}. {data.newTo.rail ? 'Bahnhof' : 'Haltestelle'}.{#if data.newTo.region}{' '}Zum ersten Mal in {data.newTo.region}!{/if}</small>
+		</div>
+	</div>
+{/if}
+
+{#if connShown}
+	<section class="conns">
+		<h2 class="section-title">Anschlüsse in {c.to_name}</h2>
+		{#if connError}
+			<div class="infobar error" role="alert"><span class="dot">!</span><span>{connError}</span></div>
+		{/if}
+		{#if conns === null}
+			<div class="card cempty">{connLoading ? 'Lade Abfahrten …' : ''}</div>
+		{:else if conns.length === 0 && !connError}
+			<div class="card cempty">Keine Abfahrten in der Stunde nach deiner Ankunft.</div>
+		{:else}
+			<form method="POST" action="?/anschluss" class="card clist" use:enhance={() => { switching = true; return async ({ update }) => { await update(); switching = false; }; }}>
+				{#each connList as d (d.tripId + d.scheduled)}
+					{@const gone = d.umstieg < 0 || d.cancelled}
+					<button class="crow" class:gone class:tight={!gone && d.umstieg <= 3} type="submit" name="pick" value={JSON.stringify([d.tripId, d.stopId, d.scheduled])} disabled={gone || switching}
+						aria-label="In {d.line} nach {d.direction} um {hm(d.actual)} einchecken">
+						<TimeCell scheduled={d.scheduled} actual={d.delayMin === null ? null : d.actual} showPlan={false} />
+						<LineBadge line={d.line} category={d.category} />
+						<span class="cdir">{d.direction}{#if d.cancelled}<small class="cx">fällt aus</small>{/if}</span>
+						<span class="cside">
+							{#if d.track}<span class="ctrack" class:changed={d.trackChanged}>{trackLabel(d.track, d.category)}</span>{/if}
+							<small>{umstiegLabel(d.umstieg)}</small>
+						</span>
+					</button>
+				{/each}
+			</form>
+			{#if conns.length > connList.length || connAll}
+				<button class="btn connbtn" type="button" onclick={() => (connAll = !connAll)}>{connAll ? 'Weniger anzeigen' : `Alle ${conns.length} Abfahrten anzeigen`}</button>
+			{/if}
+			<p class="chint">Ein Tipp beendet diese Fahrt am Ausstieg und checkt dich in den Anschluss ein. Umstiegszeit mit Echtzeit, ohne Fußweg.</p>
+		{/if}
+	</section>
+{:else if hasExit}
+	<button class="btn connbtn" type="button" onclick={() => (connOpen = true)}>Anschlüsse in {c.to_name} anzeigen</button>
+{/if}
 
 {#if mapLines.length}
 	<section class="mapsec">
@@ -461,5 +568,101 @@
 		font-size: 12px;
 		text-align: center;
 		margin: 0;
+	}
+	.emo {
+		font-size: 22px;
+		line-height: 1;
+		width: 28px;
+		flex: none;
+		text-align: center;
+	}
+	a.newplace {
+		color: inherit;
+		text-decoration: none;
+	}
+	.newplace small {
+		display: block;
+	}
+	.conns {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.cempty {
+		padding: 14px;
+		color: var(--fg2);
+		min-height: 20px;
+	}
+	.clist {
+		padding: 4px 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.crow {
+		all: unset;
+		box-sizing: border-box;
+		display: grid;
+		grid-template-columns: 52px auto 1fr auto;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 14px;
+		min-height: 52px;
+		cursor: pointer;
+		width: 100%;
+	}
+	.crow + .crow {
+		border-top: 1px solid var(--stroke);
+	}
+	.crow:hover:not(:disabled) {
+		background: var(--subtle);
+	}
+	.crow:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+	.crow.gone {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.cdir {
+		min-width: 0;
+		overflow-wrap: break-word;
+		font-size: 14px;
+	}
+	.cx {
+		display: block;
+		color: var(--critical);
+		font-size: 12px;
+	}
+	.cside {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 2px;
+		font-size: 13px;
+	}
+	.cside small {
+		color: var(--fg2);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.tight .cside small {
+		color: var(--caution);
+		font-weight: 600;
+	}
+	.ctrack {
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.ctrack.changed {
+		color: var(--critical);
+	}
+	.chint {
+		margin: 0;
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.connbtn {
+		align-self: flex-start;
 	}
 </style>

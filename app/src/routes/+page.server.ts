@@ -6,6 +6,7 @@ import { plansSoon } from '#lib/server/plans.ts';
 import { openClaims } from '#lib/server/claims.ts';
 import { wrappedSeasonYear } from '#lib/server/wrapped.ts';
 import { listTrips } from '#lib/server/trips.ts';
+import { badgesOfTrip } from '#lib/server/collect.ts';
 
 /** Aktuelle Stunde (0–23) in deutscher Zeit. */
 function berlinHour(now = new Date()): number {
@@ -38,6 +39,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		recent: markFavorites(userId, recentStations(userId)),
 		active,
 		flash: flash === 'gespeichert' || flash === 'verworfen' ? flash : null,
+		// mit der letzten Fahrt neu erreichte Abzeichen (bis 2 Stunden nach dem Auschecken)
+		newBadges: recent && !active ? badgesOfTrip(userId, recent.id).map((b) => ({ id: b.id, icon: b.icon, title: b.title })) : [],
 		last: recent && !active ? { line: recent.line, to: recent.to_name, auto: !!recent.auto_checkout } : null
 	};
 };

@@ -21,12 +21,18 @@ export type CheckinRow = {
 	direction: string;
 	from_stop_id: string;
 	from_name: string;
+	from_lat: number | null;
+	from_lon: number | null;
+	from_station_id: string | null;
 	dep_scheduled: string;
 	dep_actual: string | null;
 	dep_track: string | null;
 	dep_track_scheduled: string | null;
 	to_stop_id: string | null;
 	to_name: string | null;
+	to_lat: number | null;
+	to_lon: number | null;
+	to_station_id: string | null;
 	arr_scheduled: string | null;
 	arr_actual: string | null;
 	arr_track: string | null;

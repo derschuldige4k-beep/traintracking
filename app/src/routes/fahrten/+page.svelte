@@ -172,6 +172,12 @@
 			<span>Dein Jahr in Karten zum Durchwischen ›</span>
 		</a>
 	{/if}
+	{#if s.count > 0}
+		<a class="card collect-link" href="/sammlung">
+			<span class="ci" aria-hidden="true">🏅</span>
+			<span><strong>Sammlung</strong><small>Bahnhofskarte, Bundesländer, Linien und Abzeichen ›</small></span>
+		</a>
+	{/if}
 	<div class="tiles">
 		<div class="card tile"><span class="v">{s.count}</span><span class="l">Fahrten</span></div>
 		<div class="card tile"><span class="v">{km(s.distanceKm)}</span><span class="l">Strecke</span></div>
@@ -261,6 +267,25 @@
 	.wrapped-link span {
 		font-size: 13px;
 		opacity: 0.9;
+	}
+	.collect-link {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.collect-link > span:last-child {
+		display: flex;
+		flex-direction: column;
+	}
+	.collect-link small {
+		color: var(--fg2);
+		font-size: 13px;
+	}
+	.ci {
+		font-size: 24px;
 	}
 	.claimlink {
 		align-self: flex-start;

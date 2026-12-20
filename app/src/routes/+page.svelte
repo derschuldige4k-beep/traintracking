@@ -187,6 +187,13 @@
 	</div>
 {/if}
 
+{#each data.newBadges as b (b.id)}
+	<a class="card newbadge" href="/sammlung">
+		<span class="bi" aria-hidden="true">{b.icon}</span>
+		<span><small>Neues Abzeichen</small><strong>{b.title}</strong></span>
+	</a>
+{/each}
+
 {#if data.claims.count > 0}
 	<a class="infobar claimnote" href="/fahrten/entschaedigung">
 		<span class="dot" aria-hidden="true">€</span>
@@ -353,6 +360,54 @@
 		padding: 10px 14px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.newbadge {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		color: inherit;
+		text-decoration: none;
+		animation: pop 0.5s ease-out;
+	}
+	.newbadge > span:last-child {
+		display: flex;
+		flex-direction: column;
+	}
+	.newbadge small {
+		color: var(--accent);
+		font-weight: 600;
+		font-size: 12px;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.bi {
+		font-size: 28px;
+		width: 44px;
+		height: 44px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		background: var(--subtle);
+	}
+	@keyframes pop {
+		0% {
+			transform: scale(0.92);
+			opacity: 0;
+		}
+		70% {
+			transform: scale(1.02);
+		}
+		100% {
+			transform: scale(1);
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.newbadge {
+			animation: none;
+		}
 	}
 	.claimnote {
 		color: inherit;

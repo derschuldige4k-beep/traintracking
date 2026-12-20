@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { LatLon } from '#lib/polyline.ts';
 	export type MapLine = { points: LatLon[]; color: string; dashed?: boolean; weight?: number; popup?: { title: string; sub?: string; href?: string } };
-	export type MapMarker = { at: LatLon; kind: 'stop' | 'end' | 'pos'; label?: string };
+	export type MapMarker = { at: LatLon; kind: 'stop' | 'end' | 'pos' | 'station'; label?: string; color?: string; popup?: { title: string; sub?: string; href?: string } };
 </script>
 
 <script lang="ts">
@@ -86,6 +86,13 @@
 			bounds.push(...l.points);
 		}
 		for (const m of markers) {
+			if (m.kind === 'station') {
+				const sm = L.circleMarker(m.at, { radius: 5, color: card, weight: 1.5, fillColor: m.color ?? '#005fb8', fillOpacity: 1, renderer: renderer ?? undefined }).addTo(layer);
+				if (m.popup) sm.bindPopup(popupEl(m.popup));
+				else if (m.label) sm.bindTooltip(m.label, { direction: 'top', offset: [0, -6] });
+				bounds.push(m.at);
+				continue;
+			}
 			const style =
 				m.kind === 'pos'
 					? { radius: 8, color: card, weight: 3, fillColor: 'var(--accent)', fillOpacity: 1 }

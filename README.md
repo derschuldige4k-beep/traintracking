@@ -86,6 +86,12 @@ Die Exportdateien enthalten deine Reisedaten. Bewahre sie entsprechend auf und l
 
 Bahnfahrten mit 60 Minuten oder mehr Verspätung bei Ankunft erscheinen unter **Fahrten → Entschädigung möglich**. Die App schätzt den Betrag (25 % bzw. 50 % des Fahrpreises oder die Pauschale für Zeitkarten), erinnert an die Frist von 3 Monaten und bereitet die Angaben zum Abschreiben vor. Den Antrag stellst du selbst bei der DB. Die Schätzung ist unverbindlich: Maßgeblich ist die Verspätung am Ziel deiner Fahrkarte.
 
+## Anschlüsse und Sammlung
+
+- **Anschlüsse:** In „Unterwegs“ erscheinen ab 30 Minuten vor der Ankunft die Abfahrten am Ausstieg mit Gleis und Umstiegszeit. Ein Tipp beendet die laufende Fahrt und checkt dich in den Anschluss ein.
+- **Sammlung** (Fahrten → Statistik → Sammlung): Karte aller besuchten Bahnhöfe, Zähler für Bahnhöfe, Bundesländer, Staaten und Linien sowie Abzeichen. Beim Einchecken an einem neuen Bahnhof gibt es einen Hinweis.
+- Bundesland und Staat ermittelt die App offline: bei deutschen Haltestellen-Kennungen über den Gemeindeschlüssel, sonst über die Grenzen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei). Es werden dafür keine Daten verschickt.
+
 ## Lizenz
 
 GNU Affero General Public License v3.0 – siehe `LICENSE`.
