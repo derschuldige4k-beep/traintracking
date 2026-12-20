@@ -66,6 +66,7 @@ export type Pattern = {
 	count: number; // Fahrten zu ähnlicher Zeit
 	typicalMinute: number; // typische Abfahrtszeit (Minuten nach Mitternacht)
 	reason: 'ankunft' | 'standort' | 'gewohnheit';
+	recent: boolean; // zuletzt in den letzten 6 Wochen gefahren
 };
 
 /** Häufige Fahrten zu dieser Zeit, nach Wahrscheinlichkeit sortiert. Reine Datenbankauswertung, schnell. */
@@ -99,9 +100,12 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 
 	// Name und Stations-Kennung kommen aus den Fahrten der Gruppe selbst: Am Bahnhof liegen oft Bushaltestellen
 	// im selben 300-m-Umkreis, deren Name/Kennung für einen Zug falsch wäre.
-	type Acc = { from: Cluster; to: Cluster; line: string; category: string; score: number; count: number; minutes: { m: number; w: number }[] };
+	type Acc = { from: Cluster; to: Cluster; line: string; category: string; score: number; count: number; last: number; minutes: { m: number; w: number }[] };
 	const groups = new Map<string, Acc>();
+	// Schienenersatzverkehr (Bus mit Zug-Liniennamen) ist vorübergehend und keine Gewohnheit
+	const isSev = (r: Row) => r.category === 'bus' && /^(MEX|RE|RB|IRE|IC|ICE|EC|S\s?\d)/i.test(r.line.trim());
 	for (const r of rows) {
+		if (isSev(r)) continue;
 		const from = clusterOf(r.from_name, r.from_lat, r.from_lon, r.provider === 'transitous' ? r.from_station_id : null);
 		const to = clusterOf(r.to_name, r.to_lat, r.to_lon, null);
 		if (from === to) continue;
@@ -125,6 +129,7 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 			category: r.category,
 			score: 0,
 			count: 0,
+			last: t,
 			minutes: []
 		};
 		if (!g.from.stationId && r.provider === 'transitous' && r.from_station_id) g.from.stationId = r.from_station_id;
@@ -147,7 +152,9 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 		} else if (pos) {
 			score *= 0.4; // Standort bekannt, aber woanders
 		}
-		if (score < 0.6 || g.count < 2) continue;
+		// Schwache oder veraltete Muster weglassen: mindestens 3 ähnliche Fahrten, oder 2 davon in den letzten 6 Wochen
+		const recent = now - g.last < 42 * 86400000;
+		if (score < 0.6 || g.count < 2 || (g.count < 3 && !recent)) continue;
 		// gewichteter Median der Abfahrtszeiten
 		const ms = g.minutes.sort((a, b) => a.m - b.m);
 		const half = ms.reduce((s, x) => s + x.w, 0) / 2;
@@ -160,7 +167,7 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 				break;
 			}
 		}
-		out.push({ from: g.from, to: g.to, line: g.line, category: g.category, score, count: g.count, typicalMinute: typical, reason });
+		out.push({ from: g.from, to: g.to, line: g.line, category: g.category, score, count: g.count, typicalMinute: typical, reason, recent });
 	}
 	// Pro Startort/Ziel nur die beste Linie
 	out.sort((a, b) => b.score - a.score);
@@ -200,7 +207,7 @@ async function stationFor(c: Cluster, rail: boolean): Promise<{ id: string; name
 
 /** Sucht zu jedem Muster die nächste Abfahrt derselben Linie, die auch am Ziel hält. */
 export async function resolveSuggestions(patterns: Pattern[], now = Date.now()): Promise<Suggestion[]> {
-	return Promise.all(
+	const all = await Promise.all(
 		patterns.map(async (p): Promise<Suggestion> => {
 			const base: Suggestion = {
 				from: { id: null, name: shortName(p.from.name), lat: p.from.lat, lon: p.from.lon },
@@ -216,7 +223,7 @@ export async function resolveSuggestions(patterns: Pattern[], now = Date.now()):
 				const rail = !['bus', 'tram'].includes(p.category);
 				const st = await stationFor(p.from, rail);
 				if (!st) return base;
-				base.from = { ...st, name: shortName(st.name) };
+				base.from = { ...base.from, id: st.id };
 				const { list } = await departures(st.id, st.lat, st.lon, new Date(now - 2 * 60000), new Date(now + 120 * 60000));
 				const want = normLine(p.line);
 				const candidates = list.filter((d) => !d.cancelled && normLine(d.line) === want && Date.parse(d.delayMin === null ? d.scheduled : d.actual) >= now - 60000).slice(0, 4);
@@ -236,4 +243,6 @@ export async function resolveSuggestions(patterns: Pattern[], now = Date.now()):
 			return base;
 		})
 	);
+	// Ohne passende Abfahrt nur zeigen, wenn die Gewohnheit stark und aktuell ist (sonst eher Rauschen)
+	return all.filter((s, i) => s.departure || (patterns[i].count >= 4 && patterns[i].recent));
 }
