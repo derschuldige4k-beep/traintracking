@@ -1,11 +1,10 @@
 <script lang="ts">
 	let { current }: { current: string } = $props();
 
-	// "Karte" folgt in einem späteren Schritt.
 	const items = [
 		{ href: '/', label: 'Start', icon: 'home', ready: true },
 		{ href: '/fahrten', label: 'Fahrten', icon: 'list', ready: true },
-		{ href: '/karte', label: 'Karte', icon: 'map', ready: false },
+		{ href: '/karte', label: 'Karte', icon: 'map', ready: true },
 		{ href: '/einstellungen', label: 'Einstellungen', icon: 'gear', ready: true }
 	];
 

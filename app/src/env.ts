@@ -18,6 +18,10 @@ export const variables = defineEnvVars({
 		description: 'Adresse der Fahrplan-Schnittstelle (Transitous oder eigene MOTIS-Instanz)',
 		schema: (v) => (v || 'https://api.transitous.org').replace(/\/+$/, '')
 	},
+	TILE_URL: {
+		description: 'Vorlage für Kartenkacheln, die der Server abruft und zwischenspeichert ({z}/{x}/{y})',
+		schema: (v) => v || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+	},
 	SESSION_DAYS: {
 		description: 'Gültigkeit einer Anmeldung in Tagen (1–365)',
 		schema: (v) => {

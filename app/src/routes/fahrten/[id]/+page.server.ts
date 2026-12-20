@@ -1,16 +1,22 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { berlinYear, deleteTrip, getTrip, updateTripNote } from '#lib/server/trips.ts';
+import { backfillGeometry } from '#lib/server/checkins.ts';
 
 const idOf = (v: string) => {
 	const n = Number(v);
 	return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
-export const load: PageServerLoad = ({ params, locals, url }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const id = idOf(params.id);
-	const trip = id ? getTrip(locals.user!.id, id) : null;
+	let trip = id ? getTrip(locals.user!.id, id) : null;
 	if (!trip) error(404, 'Diese Fahrt gibt es nicht.');
+	// Streckenverlauf nachladen, falls noch nicht versucht
+	if (trip.geometry === null && trip.provider === 'transitous') {
+		await backfillGeometry(locals.user!.id, 1, trip.id).catch(() => 0);
+		trip = getTrip(locals.user!.id, trip.id)!;
+	}
 	return { trip, saved: url.searchParams.has('gespeichert') };
 };
 

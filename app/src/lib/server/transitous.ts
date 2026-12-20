@@ -1,4 +1,5 @@
 import { TRANSITOUS_URL } from '$app/env/private';
+import { decodePolyline, type LatLon } from '../polyline.ts';
 
 /*
   Anbindung an Transitous (MOTIS-API). Nutzungsbedingungen: https://transitous.org/api/
@@ -7,7 +8,7 @@ import { TRANSITOUS_URL } from '$app/env/private';
   Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
 */
 
-const USER_AGENT = 'TrainTracking/0.5 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/0.6 (+https://github.com/derschuldige4k-beep/traintracking)';
 const TIMEOUT_MS = 8000;
 
 export class TransitousError extends Error {
@@ -300,6 +301,7 @@ export type TripInfo = {
 	realtime: boolean;
 	cancelled: boolean;
 	stops: TripStop[];
+	shape: LatLon[]; // Streckenverlauf der ganzen Fahrt (leer, wenn nicht geliefert)
 };
 
 type MotisTripPlace = MotisPlace & {
@@ -322,6 +324,7 @@ type MotisLeg = LineFields & {
 	from: MotisTripPlace;
 	to: MotisTripPlace;
 	intermediateStops?: MotisTripPlace[];
+	legGeometry?: { points: string; precision: number };
 };
 
 function tripStop(p: MotisTripPlace, realtime: boolean, first: boolean, last: boolean): TripStop {
@@ -372,6 +375,16 @@ export async function trip(tripId: string): Promise<TripInfo> {
 		});
 	});
 
+	const shape: LatLon[] = [];
+	for (const l of legs) {
+		if (!l.legGeometry?.points) continue;
+		try {
+			shape.push(...decodePolyline(l.legGeometry.points, l.legGeometry.precision ?? 6));
+		} catch {
+			/* kaputte Geometrie ignorieren */
+		}
+	}
+
 	const leg = legs[0];
 	const category = refineCategory(categoryOf(leg.mode), lineName(leg));
 	return {
@@ -383,6 +396,7 @@ export async function trip(tripId: string): Promise<TripInfo> {
 		direction: directionOf(leg),
 		realtime: legs.some((l) => l.realTime),
 		cancelled: legs.every((l) => !!l.cancelled),
-		stops
+		stops,
+		shape: shape.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180)
 	};
 }

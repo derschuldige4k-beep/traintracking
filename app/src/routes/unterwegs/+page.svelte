@@ -5,6 +5,10 @@
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
+	import RouteMap, { type MapMarker } from '#lib/components/RouteMap.svelte';
+	import { decodePolyline } from '#lib/polyline.ts';
+	import { makePositioner } from '#lib/position.ts';
+	import { lineStyle } from '#lib/lines.ts';
 	import { atStop, duration, hm, trackLabel } from '#lib/lines.ts';
 
 	let { data, form } = $props();
@@ -38,6 +42,22 @@
 	const next = $derived(
 		route.find((s, i) => i > 0 && i <= lastIdx && t(s.arrActual ?? s.arrScheduled) > now)
 	);
+
+	// Karte: Strecke bis zum Ausstieg, Halte als Punkte, ungefähre Position
+	const shownStops = $derived(route.slice(0, lastIdx + 1));
+	const shape = $derived(data.route ? decodePolyline(data.route) : []);
+	const positioner = $derived(makePositioner(shownStops, shape));
+	const pos = $derived(positioner(now));
+	const mapLines = $derived(shape.length > 1 ? [{ points: shape, color: lineStyle(c.line, cat).bg }] : []);
+	const mapMarkers = $derived<MapMarker[]>([
+		...shownStops.map((s, i) => ({
+			at: [s.lat, s.lon] as [number, number],
+			kind: (i === 0 || i === shownStops.length - 1 ? 'end' : 'stop') as MapMarker['kind'],
+			label: s.name
+		})),
+		...(pos && now >= dep ? [{ at: pos, kind: 'pos' as const, label: 'Ungefähre Position' }] : [])
+	]);
+	let showMap = $state(true);
 
 	const status = $derived.by(() => {
 		if (now < dep) return `Abfahrt in ${duration(dep - now)}`;
@@ -116,6 +136,19 @@
 		{/if}
 	</div>
 </section>
+
+{#if mapLines.length}
+	<section class="mapsec">
+		<div class="row-head">
+			<h2 class="section-title">Karte</h2>
+			<button class="link" type="button" onclick={() => (showMap = !showMap)}>{showMap ? 'Ausblenden' : 'Einblenden'}</button>
+		</div>
+		{#if showMap}
+			<RouteMap lines={mapLines} markers={mapMarkers} height={240} fitKey={`${c.id}:${c.to_stop_id ?? ''}`} />
+			<p class="hint">Position geschätzt aus Fahrplan und Echtzeit, nicht per GPS.</p>
+		{/if}
+	</section>
+{/if}
 
 <div class="buttons">
 	<form method="POST" action="?/auschecken" use:enhance>
@@ -297,6 +330,14 @@
 		margin: -8px 0 0;
 		font-size: 12px;
 		color: var(--fg2);
+	}
+	.mapsec {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.mapsec .hint {
+		margin: 0;
 	}
 	.row-head {
 		display: flex;

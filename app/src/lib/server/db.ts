@@ -126,6 +126,10 @@ const migrations: string[] = [
 	);
 	CREATE UNIQUE INDEX checkins_one_active ON checkins (user_id) WHERE status = 'aktiv';
 	CREATE INDEX checkins_user_dep ON checkins (user_id, dep_scheduled);
+	`,
+	// 6: Streckenverlauf (Google-Polyline, Genauigkeit 5). NULL = noch nicht versucht, '' = nicht verfügbar.
+	`
+	ALTER TABLE checkins ADD COLUMN geometry TEXT;
 	`
 ];
 

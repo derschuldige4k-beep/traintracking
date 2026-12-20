@@ -2,6 +2,9 @@
 	import { enhance } from '$app/forms';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
+	import RouteMap, { type MapLine, type MapMarker } from '#lib/components/RouteMap.svelte';
+	import { decodePolyline, type LatLon } from '#lib/polyline.ts';
+	import { lineStyle } from '#lib/lines.ts';
 	import { CATEGORIES, delayMin, duration, km, longDate, trackLabel } from '#lib/lines.ts';
 
 	let { data, form } = $props();
@@ -16,7 +19,7 @@
 		[
 			['Datum', longDate(t.dep_scheduled)],
 			['Dauer', dur],
-			['Strecke', t.distance_m ? `${km(t.distance_m / 1000)} (Luftlinie zwischen Halten)` : '–'],
+			['Strecke', t.distance_m ? `${km(t.distance_m / 1000)}${t.geometry ? '' : ' (Luftlinie zwischen Halten)'}` : '–'],
 			['Ankunft', arrDelay === null ? 'keine Echtzeitdaten' : arrDelay > 0 ? `${arrDelay} min verspätet` : 'pünktlich'],
 			['Verkehrsmittel', CATEGORIES.find((c) => c.id === t.category)?.label ?? t.category],
 			['Zugnummer', t.number],
@@ -24,6 +27,17 @@
 			['Richtung', t.direction],
 			['Erfasst', t.provider === 'manuell' ? 'von Hand eingetragen' : t.checked_in_at === t.checked_out_at ? 'nachgetragen' : t.auto_checkout ? 'automatisch ausgecheckt' : 'ausgecheckt']
 		].filter(([, v]) => v)
+	);
+
+	// Karte: Streckenverlauf, sonst Luftlinie zwischen Start und Ziel
+	const ends = $derived<LatLon[] | null>(
+		t.from_lat != null && t.from_lon != null && t.to_lat != null && t.to_lon != null ? [[t.from_lat, t.from_lon], [t.to_lat, t.to_lon]] : null
+	);
+	const mapLines = $derived<MapLine[]>(
+		t.geometry ? [{ points: decodePolyline(t.geometry), color: lineStyle(t.line, t.category).bg }] : ends ? [{ points: ends, color: lineStyle(t.line, t.category).bg, dashed: true }] : []
+	);
+	const mapMarkers = $derived<MapMarker[]>(
+		ends ? [{ at: ends[0], kind: 'end', label: t.from_name }, { at: ends[1], kind: 'end', label: t.to_name ?? '' }] : []
 	);
 
 	// svelte-ignore state_referenced_locally
@@ -68,6 +82,10 @@
 		{#if t.arr_track}<span class="track">{trackLabel(t.arr_track, t.category)}</span>{/if}
 	</div>
 </section>
+
+{#if mapLines.length}
+	<RouteMap lines={mapLines} markers={mapMarkers} height={220} fitKey={String(t.id)} />
+{/if}
 
 <dl class="card facts">
 	{#each facts as [k, v] (k)}

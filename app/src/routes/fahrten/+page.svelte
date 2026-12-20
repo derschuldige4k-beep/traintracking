@@ -106,7 +106,7 @@
 {:else}
 	<div class="tiles">
 		<div class="card tile"><span class="v">{s.count}</span><span class="l">Fahrten</span></div>
-		<div class="card tile"><span class="v">{km(s.distanceKm)}</span><span class="l">Strecke (Luftlinie zwischen Halten)</span></div>
+		<div class="card tile"><span class="v">{km(s.distanceKm)}</span><span class="l">Strecke</span></div>
 		<div class="card tile"><span class="v">{hours(s.durationMin)}</span><span class="l">Zeit unterwegs</span></div>
 		<div class="card tile">
 			<span class="v">{pct === null ? '–' : `${pct} %`}</span>

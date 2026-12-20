@@ -238,3 +238,27 @@ a:focus-visible {
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
 }
+
+/* ---- Karte (Leaflet) ---- */
+.leaflet-container {
+	font: inherit;
+	background: var(--subtle);
+}
+/* Im dunklen Design die hellen OSM-Kacheln abdunkeln */
+[data-theme='dunkel'] .leaflet-tile-pane {
+	filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85);
+}
+@media (prefers-color-scheme: dark) {
+	[data-theme='system'] .leaflet-tile-pane {
+		filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85);
+	}
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: var(--card);
+	color: var(--fg);
+	box-shadow: var(--shadow);
+}
+.leaflet-control-attribution {
+	font-size: 10px;
+}

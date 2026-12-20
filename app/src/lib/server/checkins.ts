@@ -1,5 +1,6 @@
 import { getDb } from './db.ts';
 import { trip as loadTrip, TransitousError, type TripInfo, type TripStop } from './transitous.ts';
+import { encodePolyline, lengthM, nearestIndex, simplify, type LatLon } from '../polyline.ts';
 
 /*
   Check-ins: höchstens eine aktive Fahrt pro Benutzer (eindeutiger Index in der Datenbank).
@@ -31,6 +32,7 @@ export type CheckinRow = {
 	arr_track: string | null;
 	arr_track_scheduled: string | null;
 	distance_m: number | null;
+	geometry: string | null;
 	note: string;
 	auto_checkout: number;
 	checked_in_at: number;
@@ -57,18 +59,25 @@ export function findStop(stops: TripStop[], id: string, scheduled: string | null
 	return -1;
 }
 
-function distanceM(stops: TripStop[], a: number, b: number): number {
-	let sum = 0;
-	for (let i = a; i < b; i++) {
-		const p = stops[i];
-		const q = stops[i + 1];
-		const rad = Math.PI / 180;
-		const dLat = (q.lat - p.lat) * rad;
-		const dLon = (q.lon - p.lon) * rad;
-		const h = Math.sin(dLat / 2) ** 2 + Math.cos(p.lat * rad) * Math.cos(q.lat * rad) * Math.sin(dLon / 2) ** 2;
-		sum += 2 * 6371000 * Math.asin(Math.sqrt(h));
+/**
+ * Streckenverlauf zwischen zwei Halten: aus der Geometrie der Fahrt, sonst Luftlinie von Halt zu Halt.
+ * Liefert die Länge in Metern und die vereinfachte Linie als Polyline (Genauigkeit 5).
+ */
+export function routeBetween(t: TripInfo, a: number, b: number): { distance: number; geometry: string } {
+	const stops = t.stops.slice(a, b + 1).map((s) => [s.lat, s.lon] as LatLon);
+	let line: LatLon[] = stops;
+	if (t.shape.length > 1) {
+		// Jeden Halt der Reihe nach auf der Linie suchen, damit Schleifen nicht übersprungen werden.
+		let idx = nearestIndex(t.shape, stops[0]);
+		const start = idx;
+		for (const p of stops.slice(1)) idx = nearestIndex(t.shape, p, idx);
+		const seg = t.shape.slice(start, idx + 1);
+		// Plausibel? (nicht kürzer als die Luftlinie, nicht mehr als dreimal so lang)
+		const direct = lengthM(stops);
+		const len = lengthM(seg);
+		if (seg.length > 1 && len >= direct * 0.95 && len <= direct * 3 + 2000) line = [stops[0], ...seg, stops.at(-1)!];
 	}
-	return Math.round(sum);
+	return { distance: Math.round(lengthM(line)), geometry: encodePolyline(simplify(line, 8)) };
 }
 
 export function activeCheckin(userId: number): CheckinRow | null {
@@ -89,20 +98,21 @@ function insertTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: numb
 	const e = exitIdx === null ? null : t.stops[exitIdx];
 	if (exitIdx !== null && (!e || exitIdx <= boardIdx)) throw new CheckinError('Der Ausstieg muss nach dem Einstieg liegen.');
 
+	const route = e ? routeBetween(t, boardIdx, exitIdx!) : null;
 	const now = Date.now();
 	const res = getDb()
 		.prepare(
 			`INSERT INTO checkins (user_id, status, trip_id, line, number, category, agency, direction,
 				from_stop_id, from_name, from_lat, from_lon, dep_scheduled, dep_actual, dep_track, dep_track_scheduled,
-				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m,
+				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m, geometry,
 				checked_in_at, checked_out_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			userId, status, t.tripId, t.line, t.number, t.category, t.agency, t.direction,
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e?.stopId ?? null, e?.name ?? null, e?.lat ?? null, e?.lon ?? null, e?.arrScheduled ?? null, e?.arrActual ?? null, e?.track ?? null, e?.trackScheduled ?? null,
-			e ? distanceM(t.stops, boardIdx, exitIdx!) : null,
+			route?.distance ?? null, route?.geometry ?? null,
 			now, status === 'fertig' ? now : null, now
 		);
 	return Number(res.lastInsertRowid);
@@ -131,12 +141,12 @@ export function setTripStops(userId: number, id: number, t: TripInfo, boardIdx: 
 		.prepare(
 			`UPDATE checkins SET from_stop_id = ?, from_name = ?, from_lat = ?, from_lon = ?, dep_scheduled = ?, dep_actual = ?, dep_track = ?, dep_track_scheduled = ?,
 				to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?, arr_track = ?, arr_track_scheduled = ?,
-				distance_m = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
+				distance_m = ?, geometry = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
 		)
 		.run(
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled,
-			distanceM(t.stops, boardIdx, exitIdx), Date.now(), userId, id
+			...Object.values(routeBetween(t, boardIdx, exitIdx)), Date.now(), userId, id
 		);
 }
 
@@ -155,15 +165,16 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 	const exitIdx = c.to_stop_id ? findStop(t.stops, c.to_stop_id, c.arr_scheduled, 'arr', boardIdx + 1) : -1;
 	const b = t.stops[boardIdx];
 	const e = t.stops[exitIdx];
+	const route = b && e ? routeBetween(t, boardIdx, exitIdx) : null;
 	getDb()
 		.prepare(
 			`UPDATE checkins SET
 				dep_actual = COALESCE(?, dep_actual), dep_track = COALESCE(?, dep_track),
 				arr_actual = COALESCE(?, arr_actual), arr_track = COALESCE(?, arr_track),
-				distance_m = COALESCE(?, distance_m), updated_at = ?
+				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), updated_at = ?
 			 WHERE id = ?`
 		)
-		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, b && e ? distanceM(t.stops, boardIdx, exitIdx) : null, Date.now(), c.id);
+		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null, Date.now(), c.id);
 	return { checkin: activeCheckin(userId)!, trip: t, boardIdx, exitIdx, error: null };
 }
 
@@ -179,9 +190,9 @@ export async function setDestination(userId: number, stopId: string, arrSchedule
 	getDb()
 		.prepare(
 			`UPDATE checkins SET to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?,
-				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, updated_at = ? WHERE id = ?`
+				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, updated_at = ? WHERE id = ?`
 		)
-		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, distanceM(t.stops, boardIdx, exitIdx), Date.now(), c.id);
+		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), Date.now(), c.id);
 }
 
 /** Auschecken: Fahrt wird als abgeschlossen gespeichert. Braucht einen Ausstieg. */
@@ -226,5 +237,33 @@ export async function autoCheckoutDue(onlyUser?: number): Promise<number> {
 		}
 	}
 	if (done) console.log(`[checkin] ${done} Fahrt(en) automatisch ausgecheckt`);
+	return done;
+}
+
+/** Streckenverlauf für ältere Fahrten nachladen, solange die Fahrplanauskunft sie noch kennt. */
+export async function backfillGeometry(userId: number, limit = 10, onlyId?: number): Promise<number> {
+	const rows = getDb()
+		.prepare(
+			`SELECT id, trip_id, from_stop_id, dep_scheduled, to_stop_id, arr_scheduled FROM checkins
+			 WHERE user_id = ? AND status = 'fertig' AND provider = 'transitous' AND geometry IS NULL AND to_stop_id IS NOT NULL
+			 ${onlyId ? 'AND id = ?' : ''} ORDER BY dep_scheduled DESC LIMIT ?`
+		)
+		.all(...(onlyId ? [userId, onlyId, limit] : [userId, limit])) as { id: number; trip_id: string; from_stop_id: string; dep_scheduled: string; to_stop_id: string; arr_scheduled: string | null }[];
+	let done = 0;
+	for (const r of rows) {
+		let geometry = '';
+		let distance: number | null = null;
+		try {
+			const t = await loadTrip(r.trip_id);
+			const a = findStop(t.stops, r.from_stop_id, r.dep_scheduled, 'dep');
+			const b = a >= 0 ? findStop(t.stops, r.to_stop_id, r.arr_scheduled, 'arr', a + 1) : -1;
+			if (a >= 0 && b > a) ({ geometry, distance } = routeBetween(t, a, b));
+		} catch (err) {
+			if (!(err instanceof TransitousError)) throw err;
+			if (err.status === 0 || err.status === 429 || err.status >= 500) break; // später nochmal versuchen
+		}
+		getDb().prepare(`UPDATE checkins SET geometry = ?, distance_m = COALESCE(?, distance_m) WHERE id = ?`).run(geometry, distance, r.id);
+		if (geometry) done++;
+	}
 	return done;
 }

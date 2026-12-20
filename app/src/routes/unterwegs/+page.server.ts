@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkOut, CheckinError, refreshActive, setDestination, setNote, undoCheckin } from '#lib/server/checkins.ts';
+import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkOut, CheckinError, refreshActive, routeBetween, setDestination, setNote, undoCheckin } from '#lib/server/checkins.ts';
 import { TransitousError } from '#lib/server/transitous.ts';
 import { isoTime, stopId } from '#lib/server/validate.ts';
 
@@ -15,6 +15,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		stops: r.trip?.stops ?? [],
 		boardIdx: r.boardIdx,
 		exitIdx: r.exitIdx,
+		// Streckenverlauf vom Einstieg bis zum Ausstieg (oder Endhalt) für die Karte
+		route:
+			r.trip && r.boardIdx >= 0 ? routeBetween(r.trip, r.boardIdx, r.exitIdx > r.boardIdx ? r.exitIdx : r.trip.stops.length - 1).geometry : null,
 		error: r.error,
 		autoCheckoutMin: AUTO_CHECKOUT_MIN,
 		fetchedAt: new Date().toISOString()
