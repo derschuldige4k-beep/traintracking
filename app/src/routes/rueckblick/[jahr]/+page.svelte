@@ -186,20 +186,42 @@
 		return new Promise((res) => cv.toBlob((b) => res(b!), 'image/png'));
 	}
 
-	async function share() {
-		shareError = null;
-		const blob = await makeImage();
-		const file = new File([blob], `traintracking-${w.year}.png`, { type: 'image/png' });
-		if (navigator.canShare?.({ files: [file] })) {
-			try {
-				await navigator.share({ files: [file], title: `Mein Jahr ${w.year}` });
-				return;
-			} catch (e) {
-				if ((e as Error).name === 'AbortError') return;
-			}
+	// Teilen-Menü nur anbieten, wenn der Browser Dateien teilen kann (meist auf dem Handy)
+	let canShareFiles = $state(false);
+	onMount(() => {
+		try {
+			canShareFiles = !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] });
+		} catch {
+			canShareFiles = false;
 		}
+	});
+
+	async function preview(): Promise<Blob> {
+		const blob = await makeImage();
 		if (imgUrl) URL.revokeObjectURL(imgUrl);
 		imgUrl = URL.createObjectURL(blob);
+		return blob;
+	}
+
+	async function download() {
+		shareError = null;
+		await preview();
+		const a = document.createElement('a');
+		a.href = imgUrl!;
+		a.download = `traintracking-${w.year}.png`;
+		document.body.append(a);
+		a.click();
+		a.remove();
+	}
+
+	async function share() {
+		shareError = null;
+		const blob = await preview();
+		try {
+			await navigator.share({ files: [new File([blob], `traintracking-${w.year}.png`, { type: 'image/png' })], title: `Mein Jahr ${w.year}` });
+		} catch (e) {
+			if ((e as Error).name !== 'AbortError') shareError = 'Teilen hat nicht geklappt. Du kannst das Bild herunterladen.';
+		}
 	}
 </script>
 
@@ -230,8 +252,10 @@
 			<p class="text">Das Bild entsteht auf deinem Gerät. Es zeigt nur Zahlen, keine Strecken.</p>
 			{#if imgUrl}<img class="preview" src={imgUrl} alt="Vorschau des Teilen-Bilds" />{/if}
 			<label class="check"><input type="checkbox" bind:checked={withStation} /> Bahnhof des Jahres zeigen</label>
-			<button class="btn primary" type="button" onclick={share}>Bild erstellen</button>
-			{#if imgUrl}<a class="btn" href={imgUrl} download="traintracking-{w.year}.png">Bild herunterladen</a>{/if}
+			<div class="share-btns">
+				<button class="btn primary" type="button" onclick={download}>Herunterladen</button>
+				{#if canShareFiles}<button class="btn" type="button" onclick={share}>Teilen</button>{/if}
+			</div>
 			{#if shareError}<p class="sub">{shareError}</p>{/if}
 		</section>
 	</div>
@@ -342,6 +366,10 @@
 		align-self: flex-start;
 		text-shadow: none;
 		text-decoration: none;
+	}
+	.share-btns {
+		display: flex;
+		gap: 8px;
 	}
 	.preview {
 		width: 46%;
