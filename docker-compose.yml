@@ -7,14 +7,15 @@ services:
     env_file: .env
     environment:
       TZ: Europe/Berlin
-      # Hinter dem Nginx Proxy Manager: echte Client-IP aus dem Header lesen (für die Fehlversuch-Sperre).
+      # Hinter einem Reverse Proxy (Nginx Proxy Manager oder Tailscale Serve): echte Client-IP aus dem Header lesen
+      # (für die Fehlversuch-Sperre). Beide setzen X-Forwarded-For.
       ADDRESS_HEADER: X-Forwarded-For
       XFF_DEPTH: "1"
     volumes:
       - ./data:/data
     networks:
       - proxy-nw
-    # Bewusst KEIN "ports:" – die App ist nur über den Nginx Proxy Manager im Netzwerk proxy-nw erreichbar.
+    # Bewusst KEIN "ports:" – die App ist nur über den Reverse Proxy im Netzwerk proxy-nw erreichbar.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -22,6 +23,32 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  # Optional: eigene Adresse im Tailnet (https://traintracking.<tailnet>.ts.net) über Tailscale Serve.
+  # Nur im Tailnet erreichbar (kein Funnel), Zertifikat stellt Tailscale aus.
+  # Aktivieren mit COMPOSE_PROFILES=tailscale in der .env, siehe README.
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: traintracking-tailscale
+    profiles: [tailscale]
+    restart: unless-stopped
+    env_file: tailscale/tailscale.env
+    environment:
+      TS_HOSTNAME: traintracking
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "false"
+    volumes:
+      - ./tailscale/state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    networks:
+      - proxy-nw
+    depends_on:
+      - traintracking
 
 networks:
   proxy-nw:

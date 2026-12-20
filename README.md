@@ -43,6 +43,28 @@ docker compose up -d --build
 Die Datenbank in `data/` und die `.env` bleiben erhalten. Neue Datenbank-Änderungen werden beim Start
 automatisch eingespielt (im Log: `Migration … eingespielt`).
 
+## Zugriff über Tailscale (eine Adresse überall)
+
+Statt über den Nginx Proxy Manager kann die App eine eigene Adresse im Tailnet bekommen: `https://traintracking.<dein-tailnet>.ts.net`. Sie funktioniert zuhause und unterwegs gleich, solange Tailscale auf dem Gerät an ist. Sie ist nur im Tailnet erreichbar, nicht aus dem Internet (kein Funnel); das Zertifikat stellt Tailscale aus.
+
+Voraussetzung im Tailscale-Admin unter *DNS*: MagicDNS und HTTPS-Zertifikate sind aktiv.
+
+Auf dem Server im App-Ordner:
+
+```bash
+cp tailscale/tailscale.env.example tailscale/tailscale.env
+nano tailscale/tailscale.env        # TS_AUTHKEY eintragen
+nano .env                           # COMPOSE_PROFILES=tailscale ergänzen, ORIGIN auf die ts.net-Adresse ändern
+docker compose up -d --build
+```
+
+Danach im Tailscale-Admin beim neuen Gerät „traintracking“ die Schlüssel-Ablaufzeit abschalten (*Disable key expiry*), sonst fällt es nach einigen Monaten aus dem Tailnet. Der Auth-Key wird nach dem ersten Start nicht mehr gebraucht und kann aus `tailscale.env` gelöscht werden.
+
+Wichtig beim Wechsel der Adresse:
+- Formulare und Anmeldung funktionieren nur unter der Adresse in `ORIGIN`.
+- Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Nach dem Wechsel einmal mit Passwort und Code anmelden, unter *Einstellungen → Passkeys* den alten löschen und einen neuen anlegen.
+- Jedes Gerät, auch der PC zuhause, braucht dann Tailscale.
+
 ## Datensicherung
 
 Alle Daten liegen in `data/traintracking.db`. Die App sichert sie selbst:
