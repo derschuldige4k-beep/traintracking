@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { favoriteIds, listFavorites } from '#lib/server/favorites.ts';
+import { listFavorites, markFavorites } from '#lib/server/favorites.ts';
 import { activeCheckin, autoCheckoutDue, lastFinished } from '#lib/server/checkins.ts';
 import { recentStations } from '#lib/server/suggestions.ts';
 
@@ -25,10 +25,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		greeting,
 		favorites: listFavorites(userId),
-		recent: (() => {
-			const fav = favoriteIds(userId);
-			return recentStations(userId).map((r) => ({ ...r, favorite: fav.has(r.id) }));
-		})(),
+		recent: markFavorites(userId, recentStations(userId)),
 		active,
 		flash: flash === 'gespeichert' || flash === 'verworfen' ? flash : null,
 		last: recent && !active ? { line: recent.line, to: recent.to_name, auto: !!recent.auto_checkout } : null

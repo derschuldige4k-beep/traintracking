@@ -97,6 +97,8 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 	const lastArr = Date.parse(last.arr_actual ?? last.arr_scheduled ?? '');
 	const lastTo = Number.isFinite(lastArr) && now - lastArr < 6 * 3600000 && now > lastArr ? clusterOf(last.to_name, last.to_lat, last.to_lon, null) : null;
 
+	// Name und Stations-Kennung kommen aus den Fahrten der Gruppe selbst: Am Bahnhof liegen oft Bushaltestellen
+	// im selben 300-m-Umkreis, deren Name/Kennung für einen Zug falsch wäre.
 	type Acc = { from: Cluster; to: Cluster; line: string; category: string; score: number; count: number; minutes: { m: number; w: number }[] };
 	const groups = new Map<string, Acc>();
 	for (const r of rows) {
@@ -116,7 +118,16 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 		const recencyW = Math.exp(-ageDays / 120);
 		const w = timeW * dayW * recencyW;
 		const key = `${clusters.indexOf(from)}|${clusters.indexOf(to)}|${normLine(r.line)}`;
-		const g = groups.get(key) ?? { from, to, line: r.line, category: r.category, score: 0, count: 0, minutes: [] };
+		const g = groups.get(key) ?? {
+			from: { lat: r.from_lat, lon: r.from_lon, name: r.from_name, stationId: null },
+			to: { lat: r.to_lat, lon: r.to_lon, name: r.to_name, stationId: null },
+			line: r.line,
+			category: r.category,
+			score: 0,
+			count: 0,
+			minutes: []
+		};
+		if (!g.from.stationId && r.provider === 'transitous' && r.from_station_id) g.from.stationId = r.from_station_id;
 		g.score += w;
 		if (dm >= -30 && dm <= 60 && dayW === 1) g.count++;
 		g.minutes.push({ m: b.minute, w });
@@ -127,7 +138,7 @@ export function findPatterns(userId: number, now = Date.now(), pos?: { lat: numb
 	for (const g of groups.values()) {
 		let reason: Pattern['reason'] = 'gewohnheit';
 		let score = g.score;
-		if (lastTo && g.from === lastTo) {
+		if (lastTo && metres(g.from.lat, g.from.lon, lastTo.lat, lastTo.lon) < 300) {
 			score *= 3;
 			reason = 'ankunft';
 		} else if (pos && metres(g.from.lat, g.from.lon, pos.lat, pos.lon) < 1500) {

@@ -66,7 +66,7 @@
 	// svelte-ignore state_referenced_locally
 	let favorite = $state(data.stop.favorite);
 	async function star() {
-		favorite = await toggleFavorite({ ...data.stop, favorite });
+		favorite = await toggleFavorite({ ...data.stop, id: data.stop.favId, favorite });
 	}
 
 	let refreshing = $state(false);

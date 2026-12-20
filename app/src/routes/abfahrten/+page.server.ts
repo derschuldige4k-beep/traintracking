@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { favoriteIds } from '#lib/server/favorites.ts';
+import { markFavorites } from '#lib/server/favorites.ts';
 import { departures, TransitousError } from '#lib/server/transitous.ts';
 import { coords, isoTime, stopId } from '#lib/server/validate.ts';
 
@@ -27,11 +27,13 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	if (to - from > MAX_SPAN) from = to - MAX_SPAN;
 
 	const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString(), custom: url.searchParams.has('von') || url.searchParams.has('bis'), at: at ? new Date(at).toISOString() : null };
-	const favorite = favoriteIds(locals.user!.id).has(id);
+	const fm = markFavorites(locals.user!.id, [{ id, name, lat: pos.lat, lon: pos.lon }])[0];
+	const favorite = fm.favorite;
+	const favId = fm.id; // Kennung des gespeicherten Favoriten (kann von der URL abweichen)
 	try {
 		const result = await departures(id, pos.lat, pos.lon, new Date(from), new Date(to));
 		return {
-			stop: { ...stop, name: name || result.stopName, favorite },
+			stop: { ...stop, name: name || result.stopName, favorite, favId },
 			departures: result.list,
 			range,
 			fetchedAt: new Date().toISOString(),
@@ -39,6 +41,6 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		};
 	} catch (e) {
 		if (!(e instanceof TransitousError)) throw e;
-		return { stop: { ...stop, favorite }, departures: [], range, fetchedAt: new Date().toISOString(), error: e.message };
+		return { stop: { ...stop, favorite, favId }, departures: [], range, fetchedAt: new Date().toISOString(), error: e.message };
 	}
 };
