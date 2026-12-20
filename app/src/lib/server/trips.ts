@@ -75,7 +75,7 @@ function top<T>(map: Map<string, T & { count: number }>, n: number) {
  * Halte nach Ort zusammenfassen: Namen unterscheiden sich je nach Datenquelle („Lauffen(Neckar)“ / „Lauffen (N)“).
  * Halte bis 300 m Abstand gelten als derselbe; angezeigt wird der Name der neuesten Fahrt.
  */
-function stationNamer(trips: Trip[]) {
+export function stationNamer(trips: Trip[]) {
 	const clusters: { lat: number; lon: number; name: string }[] = [];
 	const cache = new Map<string, string>();
 	const find = (name: string, lat: number | null, lon: number | null): string => {

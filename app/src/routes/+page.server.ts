@@ -3,6 +3,8 @@ import { listFavorites, markFavorites } from '#lib/server/favorites.ts';
 import { activeCheckin, autoCheckoutDue, lastFinished } from '#lib/server/checkins.ts';
 import { recentStations } from '#lib/server/suggestions.ts';
 import { plansSoon } from '#lib/server/plans.ts';
+import { wrappedSeasonYear } from '#lib/server/wrapped.ts';
+import { listTrips } from '#lib/server/trips.ts';
 
 /** Aktuelle Stunde (0–23) in deutscher Zeit. */
 function berlinHour(now = new Date()): number {
@@ -27,6 +29,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		greeting,
 		favorites: listFavorites(userId),
 		plans: a ? [] : plansSoon(userId),
+		wrapped: (() => {
+			const y = wrappedSeasonYear();
+			return y && listTrips(userId, y).length >= 10 ? y : null;
+		})(),
 		recent: markFavorites(userId, recentStations(userId)),
 		active,
 		flash: flash === 'gespeichert' || flash === 'verworfen' ? flash : null,

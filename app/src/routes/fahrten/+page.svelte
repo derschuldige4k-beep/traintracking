@@ -163,6 +163,12 @@
 		</section>
 	{/each}
 {:else}
+	{#if data.year !== null && s.count >= 5}
+		<a class="card wrapped-link" href="/rueckblick/{data.year}">
+			<strong>Jahresrückblick {data.year}</strong>
+			<span>Dein Jahr in Karten zum Durchwischen ›</span>
+		</a>
+	{/if}
 	<div class="tiles">
 		<div class="card tile"><span class="v">{s.count}</span><span class="l">Fahrten</span></div>
 		<div class="card tile"><span class="v">{km(s.distanceKm)}</span><span class="l">Strecke</span></div>
@@ -239,6 +245,20 @@
 {/if}
 
 <style>
+	.wrapped-link {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 12px 14px;
+		color: #ffffff;
+		text-decoration: none;
+		border: 0;
+		background: linear-gradient(135deg, #1e3c72, #2a5298 55%, #8e2de2);
+	}
+	.wrapped-link span {
+		font-size: 13px;
+		opacity: 0.9;
+	}
 	.import {
 		align-self: flex-start;
 		text-decoration: none;

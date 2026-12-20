@@ -187,6 +187,14 @@
 	</div>
 {/if}
 
+{#if data.wrapped}
+	<a class="card wrapped" href="/rueckblick/{data.wrapped}">
+		<span class="w-kicker">Jahresrückblick</span>
+		<strong>Dein Jahr {data.wrapped} ist da</strong>
+		<span class="w-sub">Fahrten, Kilometer, Lieblingslinie und mehr</span>
+	</a>
+{/if}
+
 <label class="search">
 	<span class="sr-only">Haltestelle suchen</span>
 	<input type="search" placeholder="Bahnhof oder Haltestelle suchen" bind:value={query} oninput={onInput} autocomplete="off" enterkeyhint="search" />
@@ -335,6 +343,30 @@
 		padding: 10px 14px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.wrapped {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 14px 16px;
+		color: #ffffff;
+		text-decoration: none;
+		border: 0;
+		background: linear-gradient(135deg, #1e3c72, #2a5298 55%, #8e2de2);
+	}
+	.wrapped strong {
+		font-size: 18px;
+	}
+	.w-kicker {
+		font-size: 12px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		opacity: 0.85;
+	}
+	.w-sub {
+		font-size: 13px;
+		opacity: 0.9;
 	}
 	.planned {
 		border-left: 3px solid var(--accent);
