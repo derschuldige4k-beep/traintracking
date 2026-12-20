@@ -17,13 +17,16 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const stop = { id, name, lat: pos.lat, lon: pos.lon, kind };
 
 	// Zeitraum: Standard 30 Minuten zurück bis 30 Minuten voraus; „Früher“/„Später“ erweitern ihn.
+	// „um“ = gewählter Zeitpunkt (Zeitauswahl); ohne Angabe gilt jetzt.
 	const now = Date.now();
-	let from = Date.parse(isoTime(url.searchParams.get('von')) ?? '') || now - 30 * MIN;
-	let to = Date.parse(isoTime(url.searchParams.get('bis')) ?? '') || now + 30 * MIN;
+	const at = Date.parse(isoTime(url.searchParams.get('um')) ?? '') || null;
+	const ref = at ?? now;
+	let from = Date.parse(isoTime(url.searchParams.get('von')) ?? '') || ref - 30 * MIN;
+	let to = Date.parse(isoTime(url.searchParams.get('bis')) ?? '') || ref + 30 * MIN;
 	if (to <= from) to = from + 60 * MIN;
 	if (to - from > MAX_SPAN) from = to - MAX_SPAN;
 
-	const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString(), custom: url.searchParams.has('von') || url.searchParams.has('bis') };
+	const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString(), custom: url.searchParams.has('von') || url.searchParams.has('bis'), at: at ? new Date(at).toISOString() : null };
 	const favorite = favoriteIds(locals.user!.id).has(id);
 	try {
 		const result = await departures(id, pos.lat, pos.lon, new Date(from), new Date(to));

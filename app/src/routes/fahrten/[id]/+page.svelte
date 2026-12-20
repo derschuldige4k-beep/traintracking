@@ -22,7 +22,7 @@
 			['Zugnummer', t.number],
 			['Betreiber', t.agency],
 			['Richtung', t.direction],
-			['Ausgecheckt', t.auto_checkout ? 'automatisch' : 'manuell']
+			['Erfasst', t.provider === 'manuell' ? 'von Hand eingetragen' : t.checked_in_at === t.checked_out_at ? 'nachgetragen' : t.auto_checkout ? 'automatisch ausgecheckt' : 'ausgecheckt']
 		].filter(([, v]) => v)
 	);
 
@@ -45,8 +45,12 @@
 	</button>
 	<LineBadge line={t.line} category={t.category} size="large" />
 	<h1>{t.to_name}</h1>
+	<a class="btn edit" href="/fahrten/{t.id}/bearbeiten">Bearbeiten</a>
 </div>
 
+{#if data.saved}
+	<div class="infobar" role="status"><span class="dot" aria-hidden="true">✓</span><span>Fahrt gespeichert.</span></div>
+{/if}
 {#if form?.message}
 	<div class="infobar error" role="alert"><span class="dot">!</span><span>{form.message}</span></div>
 {/if}
@@ -92,6 +96,8 @@
 		gap: 10px;
 	}
 	.head h1 {
+		flex: 1;
+		min-width: 0;
 		font-size: 22px;
 		overflow-wrap: anywhere;
 	}
@@ -178,6 +184,11 @@
 	.saved {
 		font-size: 13px;
 		color: var(--success);
+	}
+	.edit {
+		flex: none;
+		text-decoration: none;
+		height: 36px;
 	}
 	.del {
 		width: 100%;

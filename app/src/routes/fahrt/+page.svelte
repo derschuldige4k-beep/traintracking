@@ -12,7 +12,10 @@
 
 	let ziel = $state<string>('');
 	let busy = $state(false);
-	const zielName = $derived(later.find((s) => key(s) === ziel)?.name);
+	const zielStop = $derived(later.find((s) => key(s) === ziel));
+	const zielName = $derived(zielStop?.name);
+	// Schon angekommen? Dann wird die Fahrt direkt gespeichert statt eingecheckt.
+	const past = $derived(!!zielStop?.arrScheduled && Date.parse(zielStop.arrActual ?? zielStop.arrScheduled) < Date.now());
 	const key = (s: { stopId: string; arrScheduled: string | null }) => JSON.stringify([s.stopId, s.arrScheduled]);
 
 	function back() {
@@ -76,7 +79,7 @@
 			{#if board.track}<span class="track" class:changed={board.trackScheduled && board.track !== board.trackScheduled}>{trackLabel(board.track, data.trip!.category)}</span>{/if}
 		</div>
 
-		<h2 class="section-title">Ausstieg <span class="opt">(optional, auch später möglich)</span></h2>
+		<h2 class="section-title">Ausstieg <span class="opt">{board.depScheduled && Date.parse(board.depActual ?? board.depScheduled) < Date.now() ? '(bei vergangenen Fahrten: Ausstieg wählen zum Nachtragen)' : '(optional, auch später möglich)'}</span></h2>
 		<div class="card list" role="radiogroup" aria-label="Ausstieg">
 			{#each later as s (key(s))}
 				{@const disabled = s.cancelled || s.noExit}
@@ -90,9 +93,15 @@
 		</div>
 
 		<div class="actions">
-			<button class="btn primary" type="submit" disabled={busy || !!data.active || board.cancelled}>
-				{busy ? 'Checke ein …' : zielName ? `Einchecken bis ${zielName}` : 'Einchecken'}
-			</button>
+			{#if past}
+				<button class="btn primary" type="submit" name="modus" value="nachtragen" disabled={busy}>
+					{busy ? 'Speichere …' : `Fahrt nachtragen bis ${zielName}`}
+				</button>
+			{:else}
+				<button class="btn primary" type="submit" disabled={busy || !!data.active || board.cancelled}>
+					{busy ? 'Checke ein …' : zielName ? `Einchecken bis ${zielName}` : 'Einchecken'}
+				</button>
+			{/if}
 		</div>
 	</form>
 {/if}

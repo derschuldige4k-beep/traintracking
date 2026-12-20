@@ -8,6 +8,7 @@
 	import { CATEGORIES, hm as time, trackLabel as trackText } from '#lib/lines.ts';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
+	import { berlinToIso, isoToBerlin } from '#lib/berlin.ts';
 
 	let { data } = $props();
 
@@ -15,7 +16,9 @@
 	const present = $derived(CATEGORIES.filter((c) => data.departures.some((d) => d.category === c.id)));
 	const shown = $derived(filter === 'alle' ? data.departures : data.departures.filter((d) => d.category === filter));
 	// Abschnitte: bereits abgefahren · bis Ende des Zeitraums · später (Transitous liefert nachts mindestens 10).
-	const now = $derived(Date.parse(data.fetchedAt));
+	// Bezugszeit: gewählter Zeitpunkt oder jetzt. Nur im Jetzt-Modus werden abgefahrene Züge ausgegraut.
+	const live = $derived(!data.range.at);
+	const now = $derived(data.range.at ? Date.parse(data.range.at) : Date.parse(data.fetchedAt));
 	const end = $derived(Date.parse(data.range.to));
 	const leaves = (d: (typeof shown)[number]) => Date.parse(d.cancelled || d.delayMin === null ? d.scheduled : d.actual);
 	const past = $derived(shown.filter((d) => leaves(d) < now));
@@ -37,9 +40,27 @@
 	// Beim Öffnen zu „jetzt“ springen, abgefahrene Züge liegen darüber.
 	let nowMark = $state<HTMLElement>();
 	let topH = $state(0);
+	const toNow = () => {
+		if (past.length && nowMark) scrollTo({ top: nowMark.getBoundingClientRect().top + scrollY - topH - 8 });
+	};
 	onMount(() => {
-		if (past.length && !data.range.custom && nowMark) scrollTo({ top: nowMark.getBoundingClientRect().top + scrollY - topH - 8 });
+		if (!data.range.custom) toNow();
 	});
+
+	// Zeitauswahl
+	let pickOpen = $state(false);
+	// svelte-ignore state_referenced_locally
+	let pick = $state(isoToBerlin(data.range.at ?? data.fetchedAt));
+	async function showAt(iso: string | null) {
+		const q = new URLSearchParams(page.url.search);
+		for (const k of ['von', 'bis', 'um']) q.delete(k);
+		if (iso) q.set('um', iso);
+		loading = 'frueher';
+		await goto(`?${q}`, { replace: true });
+		loading = '';
+		pickOpen = false;
+		toNow();
+	}
 	const trackLabel = (d: { track: string | null; category: string }) => trackText(d.track, d.category);
 
 	// svelte-ignore state_referenced_locally
@@ -73,10 +94,21 @@
 	</a>
 	<div class="title">
 		<h1>{data.stop.name}</h1>
-		<span class="sub">Stand {time(data.fetchedAt)}</span>
+		<span class="sub">{data.range.at ? `Abfahrten um ${new Date(data.range.at).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })}` : `Stand ${time(data.fetchedAt)}`}</span>
 	</div>
+	<button class="iconbtn" type="button" aria-label="Zeitpunkt wählen" aria-expanded={pickOpen} class:on={pickOpen || !!data.range.at} onclick={() => (pickOpen = !pickOpen)}>
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+	</button>
 	<StarButton active={favorite} label={data.stop.name} onclick={star} />
 </div>
+{#if pickOpen}
+	<form class="pick" onsubmit={(e) => { e.preventDefault(); const iso = berlinToIso(pick); if (iso) showAt(iso); }}>
+		<label class="sr-only" for="pick">Zeitpunkt</label>
+		<input id="pick" type="datetime-local" bind:value={pick} required />
+		<button class="btn primary" type="submit">Anzeigen</button>
+		<button class="btn" type="button" onclick={() => showAt(null)}>Jetzt</button>
+	</form>
+{/if}
 
 {#if present.length > 1}
 	<div class="tabs" role="tablist" aria-label="Verkehrsmittel">
@@ -96,15 +128,15 @@
 	</button>
 
 	{#if past.length}
-		<h2 class="section">Abgefahren</h2>
-		<div class="past">{@render rows(past)}</div>
+		<h2 class="section">{live ? 'Abgefahren' : `Vor ${time(data.range.at)}`}</h2>
+		<div class:past={live}>{@render rows(past)}</div>
 	{/if}
 
-	<h2 class="section now" bind:this={nowMark}>Ab jetzt <span>bis {time(data.range.to)}</span></h2>
+	<h2 class="section now" bind:this={nowMark}>{live ? 'Ab jetzt' : `Ab ${time(data.range.at)}`} <span>bis {time(data.range.to)}</span></h2>
 	{#if soon.length}
 		{@render rows(soon)}
 	{:else}
-		<p class="muted">Bis {time(data.range.to)} fährt hier nichts mehr ab.</p>
+		<p class="muted">Bis {time(data.range.to)} fährt hier nichts {live ? 'mehr ' : ''}ab.</p>
 	{/if}
 
 	{#if later.length}
@@ -164,10 +196,37 @@
 		align-items: center;
 		gap: 8px;
 	}
+	.iconbtn.on {
+		color: var(--accent);
+	}
+	.pick {
+		display: flex;
+		gap: 6px;
+	}
+	.pick input {
+		flex: 1;
+		min-width: 0;
+		height: 40px;
+		padding: 0 10px;
+		border-radius: 6px;
+		border: 1px solid var(--ctrl-stroke);
+		border-bottom: 2px solid var(--accent);
+		background: var(--ctrl);
+		color: var(--fg);
+		font: inherit;
+		color-scheme: light dark;
+	}
+	.pick .btn {
+		height: 40px;
+		padding: 0 12px;
+	}
 	.iconbtn {
 		width: 44px;
 		height: 44px;
 		flex: none;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
 		border-radius: 6px;
 		color: var(--fg);
 		display: flex;

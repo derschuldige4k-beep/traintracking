@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { activeCheckin, checkIn, CheckinError, findStop } from '#lib/server/checkins.ts';
+import { activeCheckin, addPastTrip, checkIn, CheckinError, findStop } from '#lib/server/checkins.ts';
 import { trip, TransitousError } from '#lib/server/transitous.ts';
 import { isoTime, stopId, tripId } from '#lib/server/validate.ts';
 
@@ -47,17 +47,23 @@ export const actions: Actions = {
 			}
 		}
 
+		let savedId: number | null = null;
 		try {
 			const t = await trip(p.t);
 			const boardIdx = findStop(t.stops, p.s, p.time, 'dep');
 			if (boardIdx < 0) return fail(400, { message: 'Der Einstiegshalt wurde in dieser Fahrt nicht gefunden.' });
 			const exitIdx = exit ? findStop(t.stops, exit[0], exit[1], 'arr', boardIdx + 1) : null;
 			if (exitIdx !== null && exitIdx < 0) return fail(400, { message: 'Der gewählte Ausstieg wurde nicht gefunden.' });
-			checkIn(locals.user!.id, t, boardIdx, exitIdx);
+			if (form.get('modus') === 'nachtragen') {
+				if (exitIdx === null) return fail(400, { message: 'Zum Nachtragen bitte den Ausstieg wählen.' });
+				savedId = addPastTrip(locals.user!.id, t, boardIdx, exitIdx);
+			} else {
+				checkIn(locals.user!.id, t, boardIdx, exitIdx);
+			}
 		} catch (e) {
 			if (e instanceof CheckinError || e instanceof TransitousError) return fail(400, { message: e.message });
 			throw e;
 		}
-		redirect(303, '/unterwegs');
+		redirect(303, savedId ? `/fahrten/${savedId}?gespeichert` : '/unterwegs');
 	}
 };

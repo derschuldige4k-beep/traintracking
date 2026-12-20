@@ -43,7 +43,10 @@
 
 <svelte:head><title>Fahrten – TrainTracking</title></svelte:head>
 
-<h1>Fahrten</h1>
+<div class="titlebar">
+	<h1>Fahrten</h1>
+	<a class="btn add" href="/fahrten/neu">+ Nachtragen</a>
+</div>
 
 {#if data.deleted}
 	<div class="infobar" role="status"><span class="dot" aria-hidden="true">✓</span><span>Fahrt gelöscht.</span></div>
@@ -177,6 +180,16 @@
 {/if}
 
 <style>
+	.titlebar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.add {
+		height: 36px;
+		text-decoration: none;
+	}
 	.controls {
 		display: flex;
 		flex-direction: column;

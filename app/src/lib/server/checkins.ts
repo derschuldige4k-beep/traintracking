@@ -83,32 +83,61 @@ export function lastFinished(userId: number): CheckinRow | null {
 	);
 }
 
-/** Einchecken. Ausstieg ist optional und kann später gewählt werden. */
-export function checkIn(userId: number, t: TripInfo, boardIdx: number, exitIdx: number | null): number {
-	const db = getDb();
-	if (activeCheckin(userId)) throw new CheckinError('Du bist bereits eingecheckt. Bitte erst auschecken oder den Check-in rückgängig machen.');
+function insertTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: number | null, status: 'aktiv' | 'fertig'): number {
 	const b = t.stops[boardIdx];
 	if (!b || !b.depScheduled) throw new CheckinError('An diesem Halt kann man in diese Fahrt nicht einsteigen.');
 	const e = exitIdx === null ? null : t.stops[exitIdx];
 	if (exitIdx !== null && (!e || exitIdx <= boardIdx)) throw new CheckinError('Der Ausstieg muss nach dem Einstieg liegen.');
 
 	const now = Date.now();
-	const res = db
+	const res = getDb()
 		.prepare(
 			`INSERT INTO checkins (user_id, status, trip_id, line, number, category, agency, direction,
 				from_stop_id, from_name, from_lat, from_lon, dep_scheduled, dep_actual, dep_track, dep_track_scheduled,
 				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m,
-				checked_in_at, updated_at)
-			 VALUES (?, 'aktiv', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				checked_in_at, checked_out_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
-			userId, t.tripId, t.line, t.number, t.category, t.agency, t.direction,
+			userId, status, t.tripId, t.line, t.number, t.category, t.agency, t.direction,
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e?.stopId ?? null, e?.name ?? null, e?.lat ?? null, e?.lon ?? null, e?.arrScheduled ?? null, e?.arrActual ?? null, e?.track ?? null, e?.trackScheduled ?? null,
 			e ? distanceM(t.stops, boardIdx, exitIdx!) : null,
-			now, now
+			now, status === 'fertig' ? now : null, now
 		);
 	return Number(res.lastInsertRowid);
+}
+
+/** Einchecken. Ausstieg ist optional und kann später gewählt werden. */
+export function checkIn(userId: number, t: TripInfo, boardIdx: number, exitIdx: number | null): number {
+	if (activeCheckin(userId)) throw new CheckinError('Du bist bereits eingecheckt. Bitte erst auschecken oder den Check-in rückgängig machen.');
+	return insertTrip(userId, t, boardIdx, exitIdx, 'aktiv');
+}
+
+/** Vergangene Fahrt direkt als abgeschlossen speichern (ohne Check-in). Geht auch während einer laufenden Fahrt. */
+export function addPastTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: number): number {
+	const e = t.stops[exitIdx];
+	if (!e?.arrScheduled || Date.parse(e.arrActual ?? e.arrScheduled) > Date.now())
+		throw new CheckinError('Diese Fahrt ist noch nicht angekommen. Bitte normal einchecken.');
+	return insertTrip(userId, t, boardIdx, exitIdx, 'fertig');
+}
+
+/** Ein- und Ausstieg einer gespeicherten Fahrt anhand der Halteliste neu setzen. */
+export function setTripStops(userId: number, id: number, t: TripInfo, boardIdx: number, exitIdx: number): void {
+	const b = t.stops[boardIdx];
+	const e = t.stops[exitIdx];
+	if (!b?.depScheduled || !e?.arrScheduled || exitIdx <= boardIdx) throw new CheckinError('Der Ausstieg muss nach dem Einstieg liegen.');
+	getDb()
+		.prepare(
+			`UPDATE checkins SET from_stop_id = ?, from_name = ?, from_lat = ?, from_lon = ?, dep_scheduled = ?, dep_actual = ?, dep_track = ?, dep_track_scheduled = ?,
+				to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?, arr_track = ?, arr_track_scheduled = ?,
+				distance_m = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
+		)
+		.run(
+			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
+			e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled,
+			distanceM(t.stops, boardIdx, exitIdx), Date.now(), userId, id
+		);
 }
 
 /** Lädt die Fahrt der aktiven Check-in neu und übernimmt aktuelle Zeiten und Gleise. */

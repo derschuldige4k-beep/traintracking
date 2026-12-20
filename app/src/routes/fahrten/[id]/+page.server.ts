@@ -7,11 +7,11 @@ const idOf = (v: string) => {
 	return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
-export const load: PageServerLoad = ({ params, locals }) => {
+export const load: PageServerLoad = ({ params, locals, url }) => {
 	const id = idOf(params.id);
 	const trip = id ? getTrip(locals.user!.id, id) : null;
 	if (!trip) error(404, 'Diese Fahrt gibt es nicht.');
-	return { trip };
+	return { trip, saved: url.searchParams.has('gespeichert') };
 };
 
 export const actions: Actions = {
