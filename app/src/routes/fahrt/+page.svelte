@@ -121,7 +121,7 @@
 		flex: none;
 		border: 0;
 		background: transparent;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: var(--fg);
 		display: flex;
 		align-items: center;
@@ -174,7 +174,7 @@
 		gap: 10px;
 		padding: 7px 10px;
 		min-height: 44px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 	}
 	.board {
 		padding: 10px 14px;

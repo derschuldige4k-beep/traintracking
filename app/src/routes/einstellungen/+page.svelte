@@ -11,6 +11,20 @@
 		{ value: 'system', label: 'Wie das System' }
 	] as const;
 
+	const skinOptions = [
+		{ value: 'w11', label: 'Windows 11', hint: 'schlicht, abgerundet' },
+		{ value: 'metro', label: 'Metro', hint: 'flach, eckig, bunte Kacheln' },
+		{ value: 'aero', label: 'Frutiger Aero', hint: 'Himmel, Glas, glänzende Knöpfe' }
+	] as const;
+	// svelte-ignore state_referenced_locally
+	let skin = $state(data.skin);
+	let skinForm: HTMLFormElement;
+	function chooseSkin(value: string) {
+		skin = value as typeof skin;
+		document.documentElement.dataset.skin = value;
+		skinForm.requestSubmit();
+	}
+
 	const mapOptions = [
 		{ value: 'auto', label: 'Automatisch', hint: 'grau, passend zum Design' },
 		{ value: 'hell', label: 'Hell', hint: 'hellgrau' },
@@ -52,9 +66,24 @@
 
 <section>
 	<h2 class="section-title">Darstellung</h2>
-	<form method="POST" action="?/theme" bind:this={themeForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
+	<form method="POST" action="?/design" bind:this={skinForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
+		<h3 class="sub-title first">Design</h3>
 		<fieldset class="card options">
 			<legend class="sr-only">Design</legend>
+			{#each skinOptions as o (o.value)}
+				<label class="option">
+					<input type="radio" name="design" value={o.value} checked={skin === o.value} onchange={() => chooseSkin(o.value)} />
+					<span>{o.label} <small>{o.hint}</small></span>
+				</label>
+			{/each}
+		</fieldset>
+		<noscript><button class="btn" type="submit">Speichern</button></noscript>
+	</form>
+
+	<form method="POST" action="?/theme" bind:this={themeForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
+		<h3 class="sub-title">Hell oder dunkel</h3>
+		<fieldset class="card options">
+			<legend class="sr-only">Hell oder dunkel</legend>
 			{#each options as o (o.value)}
 				<label class="option">
 					<input type="radio" name="theme" value={o.value} checked={theme === o.value} onchange={() => choose(o.value)} />
@@ -184,6 +213,9 @@
 		color: var(--fg2);
 		margin: 14px 0 8px;
 	}
+	.sub-title.first {
+		margin-top: 0;
+	}
 	.option small {
 		color: var(--fg2);
 		font-size: 12px;
@@ -206,7 +238,7 @@
 		gap: 12px;
 		min-height: 44px;
 		padding: 0 10px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		cursor: pointer;
 	}
 	.option:hover {

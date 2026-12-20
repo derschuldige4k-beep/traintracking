@@ -157,7 +157,7 @@
 		gap: 8px;
 		flex-wrap: wrap;
 		padding: 8px 10px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--subtle);
 	}
 	.info {
@@ -191,7 +191,7 @@
 		min-width: 0;
 		height: 40px;
 		padding: 0 10px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--accent);
 		background: var(--ctrl);

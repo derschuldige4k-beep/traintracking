@@ -186,7 +186,9 @@
 		z-index: 5;
 		margin: -18px -16px -10px;
 		padding: 12px 16px 4px;
-		background: var(--bg);
+		background: var(--top-bg, var(--bg));
+		backdrop-filter: var(--top-blur, none);
+		-webkit-backdrop-filter: var(--top-blur, none);
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -208,7 +210,7 @@
 		min-width: 0;
 		height: 40px;
 		padding: 0 10px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--accent);
 		background: var(--ctrl);
@@ -227,7 +229,7 @@
 		border: 0;
 		background: transparent;
 		cursor: pointer;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: var(--fg);
 		display: flex;
 		align-items: center;
@@ -258,7 +260,7 @@
 		height: 44px;
 		padding: 0 12px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--fg2);
 		font: inherit;
@@ -301,7 +303,7 @@
 		gap: 10px;
 		padding: 7px 10px;
 		min-height: 44px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 	}
 	a.row:hover {
 		background: var(--subtle);

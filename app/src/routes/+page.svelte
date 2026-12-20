@@ -398,7 +398,7 @@
 	.logo {
 		width: 18px;
 		height: 18px;
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 		background: var(--accent);
 		color: var(--on-accent);
 		display: flex;
@@ -411,7 +411,7 @@
 		gap: 10px;
 		height: 44px;
 		padding: 0 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--ctrl);
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--accent);
@@ -493,7 +493,7 @@
 		align-items: center;
 		gap: 4px;
 		padding-left: 10px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 	}
 	.list li:hover {
 		background: var(--subtle);

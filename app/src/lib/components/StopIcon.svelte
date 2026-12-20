@@ -17,7 +17,7 @@
 		width: 34px;
 		height: 34px;
 		flex: none;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--subtle);
 		color: var(--accent);
 		display: flex;

@@ -203,7 +203,7 @@
 	.years a {
 		height: 40px;
 		padding: 0 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: var(--fg2);
 		text-decoration: none;
 		font-size: 14px;
@@ -282,7 +282,7 @@
 		gap: 10px;
 		padding: 7px 10px;
 		min-height: 48px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -394,7 +394,7 @@
 		top: -6px;
 		white-space: nowrap;
 		padding: 3px 8px;
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 		background: var(--card);
 		border: 1px solid var(--stroke);
 		box-shadow: var(--shadow);
@@ -419,7 +419,7 @@
 	}
 	.hbars .track {
 		height: 8px;
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 		background: var(--subtle);
 		overflow: hidden;
 	}
@@ -427,7 +427,7 @@
 		display: block;
 		height: 100%;
 		background: var(--accent);
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 	}
 	.hv {
 		font-size: 12px;

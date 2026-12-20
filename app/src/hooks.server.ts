@@ -5,7 +5,7 @@ import { stringify } from 'devalue';
 import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
 import { autoCheckoutDue } from '#lib/server/checkins.ts';
 import { purgeTiles } from '#lib/server/tiles.ts';
-import { getTheme } from '#lib/server/settings.ts';
+import { getSkin, getTheme } from '#lib/server/settings.ts';
 
 // Seiten, die ohne Anmeldung erreichbar sind (inkl. Unterseiten wie /login/zwei-faktor).
 const PUBLIC_PATHS = ['/login', '/setup', '/api/health'];
@@ -69,9 +69,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const theme = getTheme(event.cookies, event.locals.user?.id ?? null);
+	const skin = getSkin(event.cookies, event.locals.user?.id ?? null);
 
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('%theme%', theme)
+		transformPageChunk: ({ html }) => html.replace('%theme%', theme).replace('%skin%', skin)
 	});
 
 	// Zusätzliche Sicherheits-Header (die Content-Security-Policy setzt SvelteKit selbst).

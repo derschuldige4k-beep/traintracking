@@ -261,7 +261,7 @@
 	.tag {
 		margin-left: 8px;
 		padding: 1px 6px;
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 		background: var(--accent);
 		color: var(--on-accent) !important;
 		font-size: 11px;
@@ -299,7 +299,7 @@
 		top: 50%;
 		width: 12px;
 		height: 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--accent);
 		border: 2px solid var(--card);
 		transform: translate(-50%, -50%);
@@ -364,7 +364,7 @@
 		gap: 10px;
 		padding: 0 10px;
 		min-height: 46px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 0;
 		background: none;
 		color: inherit;
@@ -435,7 +435,7 @@
 	}
 	textarea {
 		padding: 10px 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--fg2);
 		background: var(--ctrl);

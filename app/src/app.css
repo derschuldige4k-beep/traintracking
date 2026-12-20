@@ -1,7 +1,29 @@
 /*
   Design-Tokens: Alle Farben, Rundungen und Schatten stehen hier zentral.
-  Ein weiteres Design (z. B. Aero) braucht später nur einen eigenen Block mit diesen Variablen.
+  Zwei unabhängige Schalter am <html>-Element:
+    data-skin  = w11 | metro | aero   (Formen, Schrift, Hintergrund, Knöpfe)
+    data-theme = hell | dunkel | system (Farben)
+  Jedes Design setzt seine Werte für hell und dunkel weiter unten.
 */
+:root {
+	--radius: 8px;
+	--radius-sm: 6px;
+	--radius-xs: 4px;
+	--font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	--h1-size: 28px;
+	--h1-weight: 600;
+	--section-size: 14px;
+	--section-weight: 600;
+	--section-transform: none;
+	--card-border: 1px solid var(--stroke);
+	--card-blur: none;
+	--page-bg: var(--bg);
+	--btn-bg: var(--ctrl);
+	--btn-primary-bg: var(--accent);
+	--btn-shadow: none;
+}
+
 :root,
 [data-theme='hell'] {
 	--bg: #f3f3f3;
@@ -74,12 +96,16 @@
 	box-sizing: border-box;
 }
 
+html {
+	background: var(--page-bg);
+	background-attachment: fixed;
+	min-height: 100%;
+}
 html,
 body {
 	margin: 0;
-	background: var(--bg);
 	color: var(--fg);
-	font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+	font-family: var(--font);
 	font-size: 15px;
 	line-height: 1.4;
 	-webkit-text-size-adjust: 100%;
@@ -91,13 +117,14 @@ a {
 
 h1,
 h2 {
-	font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	font-family: var(--font-display);
 	font-weight: 600;
 	line-height: 1.2;
 	margin: 0;
 }
 h1 {
-	font-size: 28px;
+	font-size: var(--h1-size);
+	font-weight: var(--h1-weight);
 }
 h2 {
 	font-size: 16px;
@@ -107,9 +134,11 @@ h2 {
 
 .card {
 	background: var(--card);
-	border: 1px solid var(--stroke);
-	border-radius: 8px;
+	border: var(--card-border);
+	border-radius: var(--radius);
 	box-shadow: var(--shadow);
+	backdrop-filter: var(--card-blur);
+	-webkit-backdrop-filter: var(--card-blur);
 }
 
 .infobar {
@@ -117,7 +146,7 @@ h2 {
 	gap: 12px;
 	align-items: flex-start;
 	padding: 12px 14px;
-	border-radius: 8px;
+	border-radius: var(--radius);
 	border: 1px solid var(--stroke);
 	background: var(--info-bg);
 }
@@ -162,7 +191,7 @@ h2 {
 .field textarea {
 	height: 44px;
 	padding: 0 12px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--ctrl-stroke);
 	border-bottom: 2px solid var(--fg2);
 	background: var(--ctrl);
@@ -192,9 +221,10 @@ h2 {
 .btn {
 	height: 44px;
 	padding: 0 16px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--ctrl-stroke);
-	background: var(--ctrl);
+	background: var(--btn-bg);
+	box-shadow: var(--btn-shadow);
 	color: var(--fg);
 	font: inherit;
 	font-size: 14px;
@@ -206,7 +236,7 @@ h2 {
 	gap: 8px;
 }
 .btn.primary {
-	background: var(--accent);
+	background: var(--btn-primary-bg);
 	border-color: var(--accent);
 	color: var(--on-accent);
 }
@@ -225,9 +255,15 @@ a:focus-visible {
 }
 
 .section-title {
-	font-size: 14px;
-	font-weight: 600;
+	font-size: var(--section-size);
+	font-weight: var(--section-weight);
+	text-transform: var(--section-transform);
 	margin: 0 0 8px;
+}
+
+input[type='radio'],
+input[type='checkbox'] {
+	accent-color: var(--accent);
 }
 
 .sr-only {
@@ -269,4 +305,316 @@ a:focus-visible {
 }
 .leaflet-control-attribution {
 	font-size: 10px;
+}
+
+
+/* =====================================================================
+   Design „Metro“: flach, eckig, kräftige Farbflächen, leichte große Schrift
+   ===================================================================== */
+html[data-skin='metro'] {
+	--radius: 0;
+	--radius-sm: 0;
+	--radius-xs: 0;
+	--font: 'Segoe UI', 'Open Sans', system-ui, sans-serif;
+	--font-display: 'Segoe UI Light', 'Segoe UI', 'Open Sans', system-ui, sans-serif;
+	--h1-size: 40px;
+	--h1-weight: 300;
+	--section-size: 22px;
+	--section-weight: 300;
+	--section-transform: lowercase;
+	--card-border: 0;
+	--shadow: none;
+	--btn-shadow: none;
+}
+html[data-skin='metro'][data-theme='hell'],
+html[data-skin='metro'][data-theme='system'] {
+	--bg: #ffffff;
+	--card: #f2f2f2;
+	--stroke: transparent;
+	--fg: #1d1d1d;
+	--fg2: #666666;
+	--ctrl: #ffffff;
+	--ctrl-stroke: #8a8a8a;
+	--subtle: rgba(0, 0, 0, 0.06);
+	--nav: #f2f2f2;
+	--accent: #0050ef;
+	--on-accent: #ffffff;
+	--info-bg: #0050ef;
+	--caution: #b34700;
+	--critical: #c50f1f;
+	--critical-bg: #c50f1f;
+	--success: #107c10;
+	--btn-bg: #e6e6e6;
+	color-scheme: light;
+}
+html[data-skin='metro'][data-theme='dunkel'] {
+	--bg: #000000;
+	--card: #1f1f1f;
+	--stroke: transparent;
+	--fg: #ffffff;
+	--fg2: #a0a0a0;
+	--ctrl: #000000;
+	--ctrl-stroke: #8a8a8a;
+	--subtle: rgba(255, 255, 255, 0.08);
+	--nav: #1f1f1f;
+	--accent: #3d8bff;
+	--on-accent: #ffffff;
+	--info-bg: #0050ef;
+	--caution: #ff9f40;
+	--critical: #ff6b6b;
+	--critical-bg: #a4262c;
+	--success: #6ccb5f;
+	--btn-bg: #262626;
+	color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+	html[data-skin='metro'][data-theme='system'] {
+		--bg: #000000;
+		--card: #1f1f1f;
+		--fg: #ffffff;
+		--fg2: #a0a0a0;
+		--ctrl: #000000;
+		--subtle: rgba(255, 255, 255, 0.08);
+		--nav: #1f1f1f;
+		--accent: #3d8bff;
+		--caution: #ff9f40;
+		--critical: #ff6b6b;
+		--critical-bg: #a4262c;
+		--success: #6ccb5f;
+		--btn-bg: #262626;
+		color-scheme: dark;
+	}
+}
+/* Hinweise als volle Farbfläche mit weißer Schrift */
+html[data-skin='metro'] .infobar {
+	color: #ffffff;
+	border: 0;
+}
+html[data-skin='metro'] .infobar small,
+html[data-skin='metro'] .infobar a {
+	color: rgba(255, 255, 255, 0.85);
+}
+html[data-skin='metro'] .infobar .dot {
+	background: #ffffff;
+	color: #0050ef;
+}
+html[data-skin='metro'] .infobar.error .dot {
+	color: #c50f1f;
+}
+/* Eingabefelder: 2-px-Rahmen statt Unterstrich */
+html[data-skin='metro'] .field input,
+html[data-skin='metro'] .field select,
+html[data-skin='metro'] .field textarea,
+html[data-skin='metro'] .search {
+	border: 2px solid var(--ctrl-stroke);
+}
+html[data-skin='metro'] .field input:focus,
+html[data-skin='metro'] .search:focus-within {
+	border-color: var(--accent);
+}
+html[data-skin='metro'] .btn {
+	border: 2px solid transparent;
+	font-weight: 600;
+}
+html[data-skin='metro'] h2 {
+	font-weight: 300;
+}
+/* Favoriten als bunte Kacheln */
+html[data-skin='metro'] .fav {
+	color: #ffffff;
+	min-height: 84px;
+	align-items: flex-end;
+}
+html[data-skin='metro'] .fav:nth-child(4n + 1) {
+	background: #008a00;
+}
+html[data-skin='metro'] .fav:nth-child(4n + 2) {
+	background: #d80073;
+}
+html[data-skin='metro'] .fav:nth-child(4n + 3) {
+	background: #00777a;
+}
+html[data-skin='metro'] .fav:nth-child(4n + 4) {
+	background: #6a00ff;
+}
+html[data-skin='metro'] .fav * {
+	color: #ffffff !important;
+}
+/* Laufende Fahrt als Akzent-Kachel */
+html[data-skin='metro'] .current {
+	background: var(--accent);
+	color: #ffffff;
+	border-left: 0;
+}
+html[data-skin='metro'] .current * {
+	color: #ffffff !important;
+}
+
+/* =====================================================================
+   Design „Frutiger Aero“: Himmel, Glas, glänzende Knöpfe, runde Formen
+   ===================================================================== */
+html[data-skin='aero'] {
+	--radius: 16px;
+	--radius-sm: 10px;
+	--radius-xs: 6px;
+	--font: 'Segoe UI', 'Frutiger', 'Myriad Pro', system-ui, -apple-system, sans-serif;
+	--font-display: 'Segoe UI', 'Frutiger', 'Myriad Pro', system-ui, sans-serif;
+	--h1-size: 28px;
+	--h1-weight: 600;
+	--card-blur: blur(14px);
+}
+html[data-skin='aero'][data-theme='hell'],
+html[data-skin='aero'][data-theme='system'] {
+	--bg: #c6edff;
+	--page-bg: radial-gradient(120% 55% at 12% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 45%),
+		linear-gradient(180deg, #0e66be 0%, #2a92df 22%, #78c8f2 48%, #c6edff 72%, #e8f8ff 100%);
+	--card: rgba(255, 255, 255, 0.72);
+	--card-border: 1px solid rgba(255, 255, 255, 0.95);
+	--stroke: rgba(255, 255, 255, 0.9);
+	--fg: #0b2e4f;
+	--fg2: #3b5f7e;
+	--ctrl: rgba(255, 255, 255, 0.85);
+	--ctrl-stroke: #9fb8cf;
+	--subtle: rgba(30, 120, 210, 0.1);
+	--nav: rgba(255, 255, 255, 0.62);
+	--accent: #0b5eaf;
+	--on-accent: #ffffff;
+	--info-bg: rgba(255, 255, 255, 0.72);
+	--caution: #a65a00;
+	--critical: #c0292b;
+	--critical-bg: rgba(255, 228, 228, 0.85);
+	--success: #1d7a1d;
+	--shadow: 0 10px 28px rgba(0, 58, 120, 0.18), inset 0 1px 0 #ffffff;
+	--btn-bg: linear-gradient(180deg, #ffffff 0%, #eef4fa 48%, #dde9f4 52%, #f3f8fc 100%);
+	--btn-primary-bg: linear-gradient(180deg, #7cc8f8 0%, #2b8de0 48%, #0f6cc4 52%, #2e93e6 100%);
+	--btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(0, 50, 110, 0.25);
+	--hill: linear-gradient(180deg, #9be05f 0%, #4db83c 45%, #2e8f2e 100%);
+	--nav: rgba(255, 255, 255, 0.82);
+	--top-bg: rgba(220, 240, 255, 0.72);
+	--top-blur: blur(16px);
+	color-scheme: light;
+}
+html[data-skin='aero'][data-theme='dunkel'] {
+	--bg: #06275a;
+	--page-bg: radial-gradient(90% 40% at 80% 0%, rgba(120, 180, 255, 0.25) 0%, rgba(0, 0, 0, 0) 60%),
+		linear-gradient(180deg, #020b1f 0%, #06275a 40%, #0d4f8f 75%, #1b6fb0 100%);
+	--card: rgba(10, 32, 66, 0.58);
+	--card-border: 1px solid rgba(160, 210, 255, 0.28);
+	--stroke: rgba(160, 210, 255, 0.22);
+	--fg: #eaf4ff;
+	--fg2: #a9c6e2;
+	--ctrl: rgba(8, 28, 58, 0.7);
+	--ctrl-stroke: rgba(160, 210, 255, 0.35);
+	--subtle: rgba(120, 190, 255, 0.12);
+	--nav: rgba(8, 26, 54, 0.62);
+	--accent: #6cc4ff;
+	--on-accent: #00213f;
+	--info-bg: rgba(10, 32, 66, 0.58);
+	--caution: #ffc857;
+	--critical: #ff8f8f;
+	--critical-bg: rgba(90, 20, 30, 0.6);
+	--success: #8ee07a;
+	--shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+	--btn-bg: linear-gradient(180deg, rgba(60, 110, 170, 0.75) 0%, rgba(20, 60, 110, 0.75) 50%, rgba(10, 45, 90, 0.75) 51%, rgba(30, 80, 140, 0.75) 100%);
+	--btn-primary-bg: linear-gradient(180deg, #9bdcff 0%, #3aa3ee 48%, #1a7ccf 52%, #3c9cea 100%);
+	--btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.4);
+	--hill: linear-gradient(180deg, #2f7d3a 0%, #1c5a28 50%, #103d1a 100%);
+	--nav: rgba(8, 26, 54, 0.85);
+	--top-bg: rgba(6, 30, 66, 0.72);
+	--top-blur: blur(16px);
+	color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+	html[data-skin='aero'][data-theme='system'] {
+		--bg: #06275a;
+		--page-bg: radial-gradient(90% 40% at 80% 0%, rgba(120, 180, 255, 0.25) 0%, rgba(0, 0, 0, 0) 60%),
+			linear-gradient(180deg, #020b1f 0%, #06275a 40%, #0d4f8f 75%, #1b6fb0 100%);
+		--card: rgba(10, 32, 66, 0.58);
+		--card-border: 1px solid rgba(160, 210, 255, 0.28);
+		--stroke: rgba(160, 210, 255, 0.22);
+		--fg: #eaf4ff;
+		--fg2: #a9c6e2;
+		--ctrl: rgba(8, 28, 58, 0.7);
+		--ctrl-stroke: rgba(160, 210, 255, 0.35);
+		--subtle: rgba(120, 190, 255, 0.12);
+		--nav: rgba(8, 26, 54, 0.62);
+		--accent: #6cc4ff;
+		--on-accent: #00213f;
+		--info-bg: rgba(10, 32, 66, 0.58);
+		--caution: #ffc857;
+		--critical: #ff8f8f;
+		--critical-bg: rgba(90, 20, 30, 0.6);
+		--success: #8ee07a;
+		--shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+		--btn-bg: linear-gradient(180deg, rgba(60, 110, 170, 0.75) 0%, rgba(20, 60, 110, 0.75) 50%, rgba(10, 45, 90, 0.75) 51%, rgba(30, 80, 140, 0.75) 100%);
+		--btn-primary-bg: linear-gradient(180deg, #9bdcff 0%, #3aa3ee 48%, #1a7ccf 52%, #3c9cea 100%);
+		--btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.4);
+		--hill: linear-gradient(180deg, #2f7d3a 0%, #1c5a28 50%, #103d1a 100%);
+		--nav: rgba(8, 26, 54, 0.85);
+		--top-bg: rgba(6, 30, 66, 0.72);
+		--top-blur: blur(16px);
+		color-scheme: dark;
+	}
+}
+/* Grüner Hügel und Seifenblasen im Hintergrund (rein dekorativ) */
+html[data-skin='aero'] body::before {
+	content: '';
+	position: fixed;
+	left: -80px;
+	right: -80px;
+	bottom: -70px;
+	height: 190px;
+	border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+	background: var(--hill);
+	box-shadow: inset 0 8px 12px rgba(255, 255, 255, 0.45);
+	z-index: -1;
+	pointer-events: none;
+}
+html[data-skin='aero'] body::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9) 0 1.2%, rgba(255, 255, 255, 0.18) 3%, rgba(255, 255, 255, 0) 5.5%) 82% 14% / 160px 160px no-repeat,
+		radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 2%, rgba(255, 255, 255, 0.15) 5%, rgba(255, 255, 255, 0) 9%) 8% 46% / 120px 120px no-repeat,
+		radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.8) 0 3%, rgba(255, 255, 255, 0.12) 8%, rgba(255, 255, 255, 0) 14%) 94% 62% / 80px 80px no-repeat;
+	opacity: 0.8;
+}
+html[data-skin='aero'] .btn {
+	border-color: var(--ctrl-stroke);
+	border-radius: 999px;
+	text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html[data-skin='aero'] .btn.primary {
+	border-color: #0a55a0;
+	color: #ffffff;
+	text-shadow: 0 1px 2px rgba(0, 30, 80, 0.6);
+}
+html[data-skin='aero'][data-theme='dunkel'] .btn {
+	text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+html[data-skin='aero'] .infobar {
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	box-shadow: var(--shadow);
+	border-color: var(--stroke);
+}
+html[data-skin='aero'] .infobar .dot {
+	background: radial-gradient(circle at 50% 28%, #7cc8f8 0%, #1f7fd6 50%, #0a55a0 100%);
+	box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.85);
+	color: #ffffff;
+}
+html[data-skin='aero'] .field input,
+html[data-skin='aero'] .field select,
+html[data-skin='aero'] .field textarea {
+	border: 1px solid var(--ctrl-stroke);
+	box-shadow: inset 0 1px 3px rgba(0, 40, 80, 0.18);
+}
+html[data-skin='aero'] h1 {
+	text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+html[data-skin='aero'][data-theme='dunkel'] h1 {
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }

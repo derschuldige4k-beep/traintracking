@@ -13,7 +13,7 @@
 		max-width: 92px;
 		height: 22px;
 		padding: 0 6px;
-		border-radius: 4px;
+		border-radius: var(--radius-xs);
 		font-size: 12px;
 		font-weight: 600;
 		display: inline-flex;

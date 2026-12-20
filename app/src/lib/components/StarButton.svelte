@@ -14,7 +14,7 @@
 		height: 44px;
 		flex: none;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--fg2);
 		cursor: pointer;

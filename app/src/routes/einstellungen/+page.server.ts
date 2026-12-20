@@ -10,13 +10,14 @@ import {
 	verifyPassword
 } from '#lib/server/auth.ts';
 import { deletePasskey, listPasskeys, renamePasskey } from '#lib/server/passkeys.ts';
-import { getMapStyle, getTheme, isMapStyle, isTheme, setMapStyle, setTheme } from '#lib/server/settings.ts';
+import { getMapStyle, getSkin, getTheme, isMapStyle, isSkin, isTheme, setMapStyle, setSkin, setTheme } from '#lib/server/settings.ts';
 import { checkSecondFactor } from '#lib/server/twofactor.ts';
 
 export const load: PageServerLoad = ({ cookies, locals, url }) => {
 	const user = findUserById(locals.user!.id)!;
 	return {
 		theme: getTheme(cookies, user.id),
+		skin: getSkin(cookies, user.id),
 		mapStyle: getMapStyle(user.id),
 		totpEnabled: !!user.totp_secret,
 		recoveryLeft: user.totp_secret ? remainingRecoveryCodes(user.id) : 0,
@@ -29,8 +30,16 @@ export const actions: Actions = {
 	theme: async ({ request, cookies, locals }) => {
 		const form = await request.formData();
 		const theme = form.get('theme');
-		if (!isTheme(theme)) return fail(400, { message: 'Unbekanntes Design.' });
+		if (!isTheme(theme)) return fail(400, { message: 'Unbekannte Farbwahl.' });
 		setTheme(cookies, locals.user!.id, theme);
+		return { saved: true };
+	},
+
+	design: async ({ request, cookies, locals }) => {
+		const form = await request.formData();
+		const skin = form.get('design');
+		if (!isSkin(skin)) return fail(400, { message: 'Unbekanntes Design.' });
+		setSkin(cookies, locals.user!.id, skin);
 		return { saved: true };
 	},
 

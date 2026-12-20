@@ -62,7 +62,7 @@
 	.years a {
 		height: 32px;
 		padding: 0 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--ctrl-stroke);
 		background: var(--ctrl);
 		color: var(--fg2);

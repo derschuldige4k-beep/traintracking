@@ -126,7 +126,7 @@
 		flex: none;
 		border: 0;
 		background: transparent;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		color: var(--fg);
 		display: flex;
 		align-items: center;
@@ -182,7 +182,7 @@
 	}
 	textarea {
 		padding: 10px 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--ctrl-stroke);
 		border-bottom: 2px solid var(--fg2);
 		background: var(--ctrl);

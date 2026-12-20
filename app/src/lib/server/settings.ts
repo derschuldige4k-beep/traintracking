@@ -36,6 +36,31 @@ export function setTheme(cookies: Cookies, userId: number, theme: Theme) {
 	});
 }
 
+// Design (Formen, Schrift, Hintergrund) – unabhängig von Hell/Dunkel. Ebenfalls DB + Cookie.
+export const SKINS = ['w11', 'metro', 'aero'] as const;
+export type Skin = (typeof SKINS)[number];
+export const SKIN_COOKIE = 'tt_skin';
+export const isSkin = (v: unknown): v is Skin => typeof v === 'string' && (SKINS as readonly string[]).includes(v);
+
+export function getSkin(cookies: Cookies, userId: number | null): Skin {
+	if (userId) {
+		const row = getDb().prepare("SELECT value FROM settings WHERE user_id = ? AND key = 'skin'").get(userId) as { value: string } | undefined;
+		if (row && isSkin(row.value)) return row.value;
+	}
+	const c = cookies.get(SKIN_COOKIE);
+	return isSkin(c) ? c : 'w11';
+}
+
+export function setSkin(cookies: Cookies, userId: number, skin: Skin) {
+	getDb()
+		.prepare(
+			`INSERT INTO settings (user_id, key, value) VALUES (?, 'skin', ?)
+			 ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`
+		)
+		.run(userId, skin);
+	cookies.set(SKIN_COOKIE, skin, { path: '/', httpOnly: false, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
+}
+
 // Kartendarstellung: graue Karte passend zum Design (auto), immer hell/dunkel oder farbige OSM-Karte.
 export const MAP_STYLES = ['auto', 'hell', 'dunkel', 'farbig'] as const;
 export type MapStyle = (typeof MAP_STYLES)[number];

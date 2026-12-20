@@ -84,7 +84,7 @@
 		height: 220px;
 		padding: 8px;
 		background: #fff;
-		border-radius: 8px;
+		border-radius: var(--radius);
 		align-self: center;
 	}
 	.qr :global(svg) {
@@ -105,7 +105,7 @@
 		display: block;
 		margin-top: 8px;
 		padding: 10px 12px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		background: var(--subtle);
 		font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 		font-size: 15px;
