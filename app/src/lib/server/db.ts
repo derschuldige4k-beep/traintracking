@@ -166,6 +166,34 @@ const migrations: string[] = [
 	ALTER TABLE checkins ADD COLUMN claim_status TEXT;
 	ALTER TABLE checkins ADD COLUMN claim_ticket TEXT;
 	ALTER TABLE checkins ADD COLUMN claim_price_cents INTEGER;
+	`,
+	// 10: Streckenpreise (Deutschlandticket-Rechner), Push-Abos und Protokoll gesendeter Benachrichtigungen
+	`
+	CREATE TABLE route_prices (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		a        TEXT NOT NULL,           -- Namenskern Halt 1 (alphabetisch kleiner)
+		b        TEXT NOT NULL,           -- Namenskern Halt 2
+		a_name   TEXT NOT NULL,
+		b_name   TEXT NOT NULL,
+		cents    INTEGER NOT NULL,
+		PRIMARY KEY (user_id, a, b)
+	);
+	CREATE TABLE push_subscriptions (
+		id          INTEGER PRIMARY KEY,
+		user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		endpoint    TEXT NOT NULL UNIQUE,
+		p256dh      TEXT NOT NULL,
+		auth        TEXT NOT NULL,
+		label       TEXT NOT NULL DEFAULT '',
+		created_at  INTEGER NOT NULL,
+		last_ok     INTEGER
+	);
+	CREATE TABLE notify_log (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		key      TEXT NOT NULL,
+		sent_at  INTEGER NOT NULL,
+		PRIMARY KEY (user_id, key)
+	);
 	`
 ];
 

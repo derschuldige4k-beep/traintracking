@@ -178,6 +178,10 @@
 			<span class="ci" aria-hidden="true">🏅</span>
 			<span><strong>Sammlung</strong><small>Bahnhofskarte, Bundesländer, Linien und Abzeichen ›</small></span>
 		</a>
+		<a class="card collect-link" href="/fahrten/deutschlandticket{data.year !== null ? `?jahr=${data.year}` : ''}">
+			<span class="ci" aria-hidden="true">🎫</span>
+			<span><strong>Lohnt sich mein Deutschlandticket?</strong><small>Einzelpreise pro Monat gegen den Ticketpreis ›</small></span>
+		</a>
 	{/if}
 	<div class="tiles">
 		<div class="card tile"><span class="v">{s.count}</span><span class="l">Fahrten</span></div>
