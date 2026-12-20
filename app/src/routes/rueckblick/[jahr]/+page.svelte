@@ -90,44 +90,102 @@
 	let withStation = $state(false);
 	let imgUrl = $state<string | null>(null);
 	let shareError = $state<string | null>(null);
+	// Raster aus kleinen Karten, jede mit dem Farbverlauf ihrer Wischkarte
+	type Tile = { c1: string; c2: string; dark?: boolean; kicker: string; big: string; small: string };
+	function tiles(): Tile[] {
+		const t: Tile[] = [
+			{ c1: '#1e3c72', c2: '#2a5298', kicker: 'Fahrten', big: nf(w.count), small: `an ${nf(w.days)} Tagen` },
+			{ c1: '#11998e', c2: '#38ef7d', kicker: 'Strecke', big: `${nf(w.km)} km`, small: `${nf(Math.round((w.km / 40075) * 100))} % um die Erde` },
+			{ c1: '#8e2de2', c2: '#4a00e0', kicker: 'Unterwegs', big: `${nf(Math.round(w.minutes / 60))} Std.`, small: 'in Bahn und Bus' }
+		];
+		if (w.topLines[0]) t.push({ c1: w.topLines[0].color, c2: '#111111', kicker: 'Linie des Jahres', big: w.topLines[0].line, small: `${nf(w.topLines[0].count)}-mal gefahren` });
+		if (w.punctual !== null) t.push({ c1: '#f7971e', c2: '#ffd200', dark: true, kicker: 'Pünktlich', big: `${w.punctual} %`, small: 'unter 6 Min. zu spät' });
+		if (w.punctual !== null && w.delayMinutes > 0) {
+			const h = w.delayMinutes / 60;
+			t.push({
+				c1: '#c94b4b',
+				c2: '#4b134f',
+				kicker: 'Verspätung',
+				big: h >= 2 ? `${nf(h, h < 10 ? 1 : 0)} Std.` : `${nf(w.delayMinutes)} Min.`,
+				small: w.maxDelay ? `max. +${w.maxDelay.value} Min.` : 'insgesamt'
+			});
+		}
+		if (withStation && w.topStation) t.push({ c1: '#ee0979', c2: '#ff6a00', kicker: 'Bahnhof des Jahres', big: w.topStation.name, small: `${nf(w.topStation.count)}-mal Start oder Ziel` });
+		return t;
+	}
+
 	async function makeImage(): Promise<Blob> {
 		const W = 1080;
 		const H = 1350;
+		const M = 60; // Rand
+		const GAP = 24;
 		const cv = document.createElement('canvas');
 		cv.width = W;
 		cv.height = H;
 		const g = cv.getContext('2d')!;
-		const grad = g.createLinearGradient(0, 0, W * 0.6, H);
-		grad.addColorStop(0, '#1e3c72');
-		grad.addColorStop(1, '#2a5298');
-		g.fillStyle = grad;
+		const font = (wt: number, px: number) => `${wt} ${px}px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`;
+		const round = (x: number, y: number, w: number, h: number, r: number) => {
+			g.beginPath();
+			if (g.roundRect) g.roundRect(x, y, w, h, r);
+			else g.rect(x, y, w, h);
+		};
+		// Text verkleinern, bis er in die Breite passt
+		const fit = (text: string, maxW: number, start: number, wt = 700) => {
+			let px = start;
+			g.font = font(wt, px);
+			while (px > 28 && g.measureText(text).width > maxW) g.font = font(wt, (px -= 2));
+			return px;
+		};
+
+		// Hintergrund
+		const bg = g.createLinearGradient(0, 0, W * 0.4, H);
+		bg.addColorStop(0, '#0d1b2a');
+		bg.addColorStop(1, '#1b263b');
+		g.fillStyle = bg;
 		g.fillRect(0, 0, W, H);
-		const font = (w: number, s: number) => `${w} ${s}px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`;
 		g.fillStyle = '#ffffff';
-		g.font = font(600, 44);
-		g.fillText('TrainTracking', 80, 120);
-		g.font = font(700, 96);
-		g.fillText(`Mein Jahr ${w.year}`, 80, 250);
-		const rows: [string, string][] = [
-			[nf(w.count), w.count === 1 ? 'Fahrt' : 'Fahrten'],
-			[`${nf(w.km)} km`, 'unterwegs'],
-			[`${nf(Math.round(w.minutes / 60))} Std.`, 'in Bahn und Bus']
-		];
-		if (w.topLines[0]) rows.push([w.topLines[0].line, `Linie des Jahres (${w.topLines[0].count}×)`]);
-		if (w.punctual !== null) rows.push([`${w.punctual} %`, 'pünktlich angekommen']);
-		if (withStation && w.topStation) rows.push([w.topStation.name, 'Bahnhof des Jahres']);
-		let y = 420;
-		for (const [big, small] of rows) {
-			g.font = font(700, big.length > 14 ? 64 : 88);
-			g.fillText(big, 80, y);
-			g.font = font(400, 40);
+		g.font = font(600, 36);
+		g.globalAlpha = 0.8;
+		g.fillText('TrainTracking', M, 110);
+		g.globalAlpha = 1;
+		g.font = font(700, 88);
+		g.fillText(`Mein Jahr ${w.year}`, M, 210);
+
+		const list = tiles();
+		const rows = Math.ceil(list.length / 2);
+		const top = 270;
+		const tileH = (H - M - top - GAP * (rows - 1)) / rows;
+		const colW = (W - 2 * M - GAP) / 2;
+		list.forEach((t, i) => {
+			const row = Math.floor(i / 2);
+			const full = i === list.length - 1 && list.length % 2 === 1; // letzte Karte allein: volle Breite
+			const x = full ? M : M + (i % 2) * (colW + GAP);
+			const y = top + row * (tileH + GAP);
+			const w2 = full ? W - 2 * M : colW;
+			const grad = g.createLinearGradient(x, y, x + w2 * 0.6, y + tileH);
+			grad.addColorStop(0, t.c1);
+			grad.addColorStop(1, t.c2);
+			round(x, y, w2, tileH, 32);
+			g.fillStyle = grad;
+			g.fill();
+			const ink = t.dark ? '#1a1a1a' : '#ffffff';
+			const pad = 32;
+			g.fillStyle = ink;
 			g.globalAlpha = 0.85;
-			g.fillText(small, 80, y + 54);
+			g.font = font(700, 26);
+			g.fillText(t.kicker.toUpperCase(), x + pad, y + pad + 26);
 			g.globalAlpha = 1;
-			y += 160;
-		}
+			const px = fit(t.big, w2 - 2 * pad, Math.min(84, tileH * 0.42));
+			g.font = font(700, px);
+			g.fillText(t.big, x + pad, y + tileH / 2 + px * 0.35);
+			g.globalAlpha = 0.9;
+			fit(t.small, w2 - 2 * pad, 30, 400);
+			g.fillText(t.small, x + pad, y + tileH - pad);
+			g.globalAlpha = 1;
+		});
 		return new Promise((res) => cv.toBlob((b) => res(b!), 'image/png'));
 	}
+
 	async function share() {
 		shareError = null;
 		const blob = await makeImage();
@@ -170,6 +228,7 @@
 			<span class="kicker">Das war {w.year}</span>
 			<span class="big long">Teilen?</span>
 			<p class="text">Das Bild entsteht auf deinem Gerät. Es zeigt nur Zahlen, keine Strecken.</p>
+			{#if imgUrl}<img class="preview" src={imgUrl} alt="Vorschau des Teilen-Bilds" />{/if}
 			<label class="check"><input type="checkbox" bind:checked={withStation} /> Bahnhof des Jahres zeigen</label>
 			<button class="btn primary" type="button" onclick={share}>Bild erstellen</button>
 			{#if imgUrl}<a class="btn" href={imgUrl} download="traintracking-{w.year}.png">Bild herunterladen</a>{/if}
@@ -283,6 +342,12 @@
 		align-self: flex-start;
 		text-shadow: none;
 		text-decoration: none;
+	}
+	.preview {
+		width: 46%;
+		max-width: 220px;
+		border-radius: 12px;
+		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 	}
 	.check {
 		display: flex;
