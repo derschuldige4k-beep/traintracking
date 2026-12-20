@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LineBadge from '#lib/components/LineBadge.svelte';
+	import { delayMin, hm } from '#lib/lines.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import StopIcon from '#lib/components/StopIcon.svelte';
@@ -122,13 +124,37 @@
 
 <h1>{data.greeting}, {data.user?.username}</h1>
 
-<div class="infobar" role="status">
-	<span class="dot" aria-hidden="true">i</span>
-	<div>
-		<strong>Nicht eingecheckt</strong>
-		<small>Wähle eine Haltestelle, um Abfahrten zu sehen.</small>
+{#if data.active}
+	{@const a = data.active}
+	<a class="card current" href="/unterwegs">
+		<span class="cur-label">Unterwegs</span>
+		<span class="cur-line"><LineBadge line={a.line} category={a.category} /><strong>{a.to ?? a.direction}</strong></span>
+		<span class="cur-sub">
+			{#if a.to}
+				an {hm(a.arrActual ?? a.arrScheduled)}{#if delayMin(a.arrScheduled, a.arrActual)}{' '}<span class="late">(+{delayMin(a.arrScheduled, a.arrActual)})</span>{/if} · ab {a.from}
+			{:else}
+				ab {a.from} {hm(a.depActual ?? a.depScheduled)} · Ausstieg noch wählen
+			{/if}
+		</span>
+		<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+	</a>
+{:else}
+	<div class="infobar" role="status">
+		<span class="dot" aria-hidden="true">{data.flash || data.last ? '✓' : 'i'}</span>
+		<div>
+			{#if data.flash === 'verworfen'}
+				<strong>Check-in verworfen</strong>
+				<small>Die Fahrt wurde nicht gespeichert.</small>
+			{:else if data.flash === 'gespeichert' || data.last}
+				<strong>Fahrt gespeichert</strong>
+				<small>{#if data.last}{data.last.line} nach {data.last.to}{data.last.auto ? ' · automatisch ausgecheckt' : ''}{:else}Ausgecheckt.{/if}</small>
+			{:else}
+				<strong>Nicht eingecheckt</strong>
+				<small>Wähle eine Haltestelle, um Abfahrten zu sehen.</small>
+			{/if}
+		</div>
 	</div>
-</div>
+{/if}
 
 <label class="search">
 	<span class="sr-only">Haltestelle suchen</span>
@@ -211,6 +237,49 @@
 {/snippet}
 
 <style>
+	.current {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px 40px 12px 14px;
+		color: inherit;
+		text-decoration: none;
+		border-left: 3px solid var(--accent);
+	}
+	.current:hover {
+		background: var(--subtle);
+	}
+	.cur-label {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--accent);
+	}
+	.cur-line {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.cur-line strong {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.cur-sub {
+		font-size: 13px;
+		color: var(--fg2);
+	}
+	.late {
+		color: var(--caution);
+	}
+	.chev {
+		position: absolute;
+		right: 14px;
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--fg2);
+	}
 	header {
 		display: flex;
 		align-items: center;

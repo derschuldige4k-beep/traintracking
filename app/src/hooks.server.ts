@@ -3,6 +3,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { stringify } from 'devalue';
 import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
+import { autoCheckoutDue } from '#lib/server/checkins.ts';
 import { getTheme } from '#lib/server/settings.ts';
 
 // Seiten, die ohne Anmeldung erreichbar sind (inkl. Unterseiten wie /login/zwei-faktor).
@@ -13,6 +14,10 @@ if (!building) {
 	// Abgelaufene Sitzungen und Anmelde-Zwischenschritte beim Start und danach stündlich aufräumen.
 	purgeExpired();
 	setInterval(purgeExpired, 60 * 60 * 1000).unref();
+	// Automatisches Auschecken 30 Minuten nach Ankunft: alle 5 Minuten prüfen.
+	const runAuto = () => void autoCheckoutDue().catch((e) => console.error('[checkin]', e));
+	runAuto();
+	setInterval(runAuto, 5 * 60 * 1000).unref();
 }
 
 /** Lehnt Anfragen ab, die nicht von unserer eigenen Seite kommen (Schutz gegen CSRF). */

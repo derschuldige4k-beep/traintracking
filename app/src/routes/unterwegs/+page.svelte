@@ -1,0 +1,424 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import LineBadge from '#lib/components/LineBadge.svelte';
+	import TimeCell from '#lib/components/TimeCell.svelte';
+	import Attribution from '#lib/components/Attribution.svelte';
+	import { duration, hm, trackLabel } from '#lib/lines.ts';
+
+	let { data, form } = $props();
+
+	const c = $derived(data.checkin);
+	const cat = $derived(c.category);
+	const t = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
+
+	// Uhr für Fortschritt und Restzeit, läuft im Browser weiter.
+	let now = $state(Date.now());
+	onMount(() => {
+		const tick = setInterval(() => (now = Date.now()), 15_000);
+		const refresh = setInterval(() => {
+			if (document.visibilityState === 'visible') invalidateAll();
+		}, 60_000);
+		return () => {
+			clearInterval(tick);
+			clearInterval(refresh);
+		};
+	});
+
+	const dep = $derived(t(c.dep_actual ?? c.dep_scheduled));
+	const arr = $derived(t(c.arr_actual ?? c.arr_scheduled));
+	const hasExit = $derived(!!c.to_stop_id);
+	const progress = $derived(hasExit && arr > dep ? Math.min(1, Math.max(0, (now - dep) / (arr - dep))) : 0);
+
+	// Halte ab dem Einstieg; „vorbei“, wenn die Abfahrt (bzw. Ankunft) vorüber ist.
+	const route = $derived(data.boardIdx >= 0 ? data.stops.slice(data.boardIdx) : []);
+	const lastIdx = $derived(data.exitIdx >= 0 ? data.exitIdx - data.boardIdx : route.length - 1);
+	const passed = (s: (typeof route)[number]) => t(s.depActual ?? s.depScheduled ?? s.arrActual ?? s.arrScheduled) < now;
+	const next = $derived(
+		route.find((s, i) => i > 0 && i <= lastIdx && t(s.arrActual ?? s.arrScheduled) > now)
+	);
+
+	const status = $derived.by(() => {
+		if (now < dep) return `Abfahrt in ${duration(dep - now)}`;
+		if (!hasExit) return 'Unterwegs';
+		if (now < arr) return `Ankunft in ${duration(arr - now)}`;
+		return `Angekommen · automatisches Auschecken um ${hm(new Date(arr + data.autoCheckoutMin * 60000).toISOString())}`;
+	});
+
+	let chooseOpen = $state(false);
+	const showChooser = $derived(!hasExit || chooseOpen);
+	const key = (s: { stopId: string; arrScheduled: string | null }) => JSON.stringify([s.stopId, s.arrScheduled]);
+
+	// svelte-ignore state_referenced_locally
+	let note = $state(c.note);
+	let noteOpen = $state(false);
+
+	function confirmUndo(e: Event) {
+		if (!confirm('Check-in rückgängig machen? Die Fahrt wird nicht gespeichert.')) e.preventDefault();
+	}
+	const keepOpen = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+		await update({ reset: false });
+		chooseOpen = false;
+	};
+</script>
+
+<svelte:head><title>Unterwegs – TrainTracking</title></svelte:head>
+
+<div class="head">
+	<LineBadge line={c.line} category={cat} size="large" />
+	<div class="title">
+		<h1>{c.direction || c.line}</h1>
+		<span class="sub">{[c.number, c.agency].filter(Boolean).join(' · ')}</span>
+	</div>
+</div>
+
+{#if data.error}
+	<div class="infobar error" role="alert"><span class="dot">!</span><span>{data.error} Angezeigt werden die zuletzt bekannten Zeiten.</span></div>
+{/if}
+{#if data.trip?.cancelled}
+	<div class="infobar error" role="alert"><span class="dot">!</span><span>Diese Fahrt fällt laut Echtzeitdaten aus.</span></div>
+{/if}
+{#if form?.message}
+	<div class="infobar error" role="alert"><span class="dot">!</span><span>{form.message}</span></div>
+{/if}
+
+<section class="card journey">
+	<div class="end">
+		<TimeCell scheduled={c.dep_scheduled} actual={c.dep_actual} showPlan={false} />
+		<span class="name">{c.from_name}</span>
+		{#if c.dep_track}<span class="track" class:changed={c.dep_track_scheduled && c.dep_track !== c.dep_track_scheduled}>{trackLabel(c.dep_track, cat)}</span>{/if}
+	</div>
+
+	<div class="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
+		<span class="fill" style="width:{progress * 100}%"></span>
+		<span class="pos" style="left:{progress * 100}%"></span>
+	</div>
+
+	<div class="end">
+		{#if hasExit}
+			<TimeCell scheduled={c.arr_scheduled} actual={c.arr_actual} showPlan={false} />
+			<span class="name">{c.to_name}</span>
+			{#if c.arr_track}<span class="track exit" class:changed={c.arr_track_scheduled && c.arr_track !== c.arr_track_scheduled}>{trackLabel(c.arr_track, cat)}</span>{/if}
+		{:else}
+			<span class="time-ph">–</span>
+			<span class="name muted">Ausstieg noch nicht gewählt</span>
+		{/if}
+	</div>
+
+	<div class="status">
+		<strong>{status}</strong>
+		{#if next && now >= dep}
+			<span>Nächster Halt: {[next.name, hm(next.arrActual ?? next.arrScheduled), trackLabel(next.track, cat)].filter(Boolean).join(' · ')}</span>
+		{/if}
+		{#if hasExit && c.arr_track}
+			<span>Ausstieg {cat === 'bus' || cat === 'ubahn' ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
+		{/if}
+	</div>
+</section>
+
+<div class="buttons">
+	<form method="POST" action="?/auschecken" use:enhance>
+		<button class="btn primary" type="submit" disabled={!hasExit} title={hasExit ? undefined : 'Erst den Ausstieg wählen'}>Auschecken</button>
+	</form>
+	<form method="POST" action="?/rueckgaengig" use:enhance>
+		<button class="btn danger" type="submit" onclick={confirmUndo}>Rückgängig</button>
+	</form>
+</div>
+<p class="hint">
+	„Auschecken“ speichert die Fahrt. „Rückgängig“ verwirft den Check-in. Nach der Ankunft checkt die App nach {data.autoCheckoutMin} Minuten automatisch aus.
+</p>
+
+<section>
+	<div class="row-head">
+		<h2 class="section-title">{showChooser ? 'Ausstieg wählen' : 'Halte'}</h2>
+		{#if hasExit}
+			<button class="link" type="button" onclick={() => (chooseOpen = !chooseOpen)}>{chooseOpen ? 'Fertig' : 'Ausstieg ändern'}</button>
+		{/if}
+	</div>
+	<form method="POST" action="?/ziel" use:enhance={keepOpen} class="card list">
+		{#each route as s, i (key(s) + i)}
+			{@const isExit = i === lastIdx && hasExit}
+			{@const selectable = showChooser && i > 0 && !s.cancelled && !s.noExit}
+			{#snippet inner()}
+				<span class="dotline" class:first={i === 0} class:last={i === route.length - 1 || (!showChooser && i === lastIdx)}>
+					<i class:done={passed(s)} class:exit={isExit}></i>
+				</span>
+				<TimeCell scheduled={i === 0 ? s.depScheduled : s.arrScheduled} actual={i === 0 ? s.depActual : s.arrActual} cancelled={s.cancelled} showPlan={false} />
+				<span class="name" class:muted={passed(s) && !isExit}>{s.name}{#if isExit}<small class="tag">Ausstieg</small>{/if}{#if s.noExit && showChooser && i > 0}<small> · kein Ausstieg</small>{/if}</span>
+				{#if s.track}<span class="track" class:changed={s.trackScheduled && s.track !== s.trackScheduled}>{trackLabel(s.track, cat)}</span>{/if}
+			{/snippet}
+			{#if !showChooser && i > lastIdx}
+				<!-- Halte nach dem Ausstieg ausblenden -->
+			{:else if selectable}
+				<button class="stop" class:chosen={isExit} type="submit" name="ziel" value={key(s)}>{@render inner()}</button>
+			{:else}
+				<div class="stop">{@render inner()}</div>
+			{/if}
+		{/each}
+	</form>
+</section>
+
+<section>
+	{#if noteOpen || c.note}
+		<form method="POST" action="?/notiz" class="note" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<label class="section-title" for="notiz">Notiz</label>
+			<textarea id="notiz" name="notiz" rows="3" maxlength="1000" bind:value={note} placeholder="z. B. Wagen 5, Platz 42"></textarea>
+			<div class="note-actions">
+				{#if form?.saved === 'notiz'}<span class="saved">Gespeichert</span>{/if}
+				<button class="btn" type="submit">Notiz speichern</button>
+			</div>
+		</form>
+	{:else}
+		<button class="btn" type="button" onclick={() => (noteOpen = true)}>Notiz hinzufügen</button>
+	{/if}
+</section>
+
+<p class="muted small">Stand {hm(data.fetchedAt)} · aktualisiert sich jede Minute</p>
+<Attribution />
+
+<style>
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.title h1 {
+		font-size: 22px;
+		overflow-wrap: anywhere;
+	}
+	.sub {
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.journey {
+		padding: 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.end {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.time-ph {
+		width: 74px;
+		color: var(--fg2);
+	}
+	.name {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		font-weight: 600;
+	}
+	.list .name {
+		font-weight: 400;
+	}
+	.name small {
+		color: var(--fg2);
+		font-weight: 400;
+	}
+	.tag {
+		margin-left: 8px;
+		padding: 1px 6px;
+		border-radius: 4px;
+		background: var(--accent);
+		color: var(--on-accent) !important;
+		font-size: 11px;
+		font-weight: 600 !important;
+	}
+	.track {
+		flex: none;
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.track.exit {
+		color: var(--fg);
+		font-weight: 600;
+		font-size: 14px;
+	}
+	.track.changed {
+		color: var(--caution);
+		font-weight: 600;
+	}
+	.bar {
+		position: relative;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--subtle);
+		margin: 2px 6px;
+	}
+	.fill {
+		position: absolute;
+		inset: 0 auto 0 0;
+		border-radius: 2px;
+		background: var(--accent);
+	}
+	.pos {
+		position: absolute;
+		top: 50%;
+		width: 12px;
+		height: 12px;
+		border-radius: 6px;
+		background: var(--accent);
+		border: 2px solid var(--card);
+		transform: translate(-50%, -50%);
+	}
+	.status {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding-top: 10px;
+		border-top: 1px solid var(--stroke);
+		font-size: 14px;
+	}
+	.status span {
+		color: var(--fg2);
+	}
+	.buttons {
+		display: flex;
+		gap: 8px;
+	}
+	.buttons form {
+		flex: 1;
+		display: flex;
+	}
+	.buttons .btn {
+		flex: 1;
+	}
+	.hint {
+		margin: -8px 0 0;
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	.row-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+	.link {
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+		min-height: 44px;
+	}
+	.list {
+		padding: 4px;
+		display: flex;
+		flex-direction: column;
+	}
+	.stop {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 0 10px;
+		min-height: 46px;
+		border-radius: 6px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		width: 100%;
+	}
+	button.stop {
+		cursor: pointer;
+	}
+	button.stop:hover {
+		background: var(--subtle);
+	}
+	button.stop.chosen {
+		background: var(--info-bg);
+	}
+	.dotline {
+		position: relative;
+		width: 12px;
+		align-self: stretch;
+		flex: none;
+	}
+	.dotline::before {
+		content: '';
+		position: absolute;
+		left: 5px;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		background: var(--ctrl-stroke);
+	}
+	.dotline.first::before {
+		top: 50%;
+	}
+	.dotline.last::before {
+		bottom: 50%;
+	}
+	.dotline i {
+		position: absolute;
+		left: 1px;
+		top: 50%;
+		width: 10px;
+		height: 10px;
+		border-radius: 5px;
+		transform: translateY(-50%);
+		background: var(--card);
+		border: 2px solid var(--fg2);
+		box-sizing: border-box;
+	}
+	.dotline i.done {
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+	.dotline i.exit {
+		border-color: var(--accent);
+		width: 12px;
+		height: 12px;
+		left: 0;
+		border-width: 3px;
+	}
+	.muted {
+		color: var(--fg2);
+	}
+	.note {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	textarea {
+		padding: 10px 12px;
+		border-radius: 6px;
+		border: 1px solid var(--ctrl-stroke);
+		border-bottom: 2px solid var(--fg2);
+		background: var(--ctrl);
+		color: var(--fg);
+		font: inherit;
+		resize: vertical;
+	}
+	textarea:focus {
+		outline: none;
+		border-bottom-color: var(--accent);
+	}
+	.note-actions {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+	}
+	.saved {
+		font-size: 13px;
+		color: var(--success);
+	}
+	.small {
+		font-size: 12px;
+		text-align: center;
+		margin: 0;
+	}
+</style>

@@ -9,7 +9,8 @@
 		{ href: '/einstellungen', label: 'Einstellungen', icon: 'gear', ready: true }
 	];
 
-	const isActive = (href: string) => (href === '/' ? current === '/' : current.startsWith(href));
+	const isActive = (href: string) =>
+		href === '/' ? ['/', '/abfahrten', '/fahrt', '/unterwegs'].some((p) => (p === '/' ? current === '/' : current.startsWith(p))) : current.startsWith(href);
 </script>
 
 <nav aria-label="Hauptnavigation">

@@ -3,22 +3,12 @@
 	import { invalidateAll } from '$app/navigation';
 	import StarButton from '#lib/components/StarButton.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
-	import { toggleFavorite } from '#lib/stops.ts';
+	import { toggleFavorite, tripUrl } from '#lib/stops.ts';
+	import { CATEGORIES, hm as time, trackLabel as trackText } from '#lib/lines.ts';
+	import LineBadge from '#lib/components/LineBadge.svelte';
+	import TimeCell from '#lib/components/TimeCell.svelte';
 
 	let { data } = $props();
-
-	const CATEGORIES = [
-		{ id: 'fern', label: 'Fernverkehr', color: '#1F3B73' },
-		{ id: 'regio', label: 'Regional', color: '#B3261E' },
-		{ id: 'sbahn', label: 'S-Bahn', color: '#2E7D4F' },
-		{ id: 'ubahn', label: 'U-Bahn/Tram', color: '#9C4A00' },
-		{ id: 'bus', label: 'Bus', color: '#7B3FA0' },
-		{ id: 'sonst', label: 'Sonstige', color: '#5A6270' }
-	] as const;
-	const colorOf = (c: string) => CATEGORIES.find((x) => x.id === c)?.color ?? '#5A6270';
-
-	const time = (iso: string) =>
-		new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
 	let filter = $state<string>('alle');
 	const present = $derived(CATEGORIES.filter((c) => data.departures.some((d) => d.category === c.id)));
@@ -27,8 +17,7 @@
 	const hourEnd = $derived(Date.parse(data.fetchedAt) + 60 * 60 * 1000);
 	const soon = $derived(shown.filter((d) => Date.parse(d.scheduled) <= hourEnd));
 	const later = $derived(shown.filter((d) => Date.parse(d.scheduled) > hourEnd));
-	const trackLabel = (d: { track: string | null; category: string }) =>
-		d.category === 'bus' || d.category === 'ubahn' ? (/^\d/.test(d.track ?? '') ? `Steig ${d.track}` : d.track) : `Gl. ${d.track}`;
+	const trackLabel = (d: { track: string | null; category: string }) => trackText(d.track, d.category);
 
 	// svelte-ignore state_referenced_locally
 	let favorite = $state(data.stop.favorite);
@@ -89,32 +78,28 @@
 		<h2 class="section">Später</h2>
 		{@render rows(later)}
 	{/if}
-	<p class="muted small">Einchecken folgt im nächsten Schritt.</p>
+	<p class="muted small">Zum Einchecken eine Abfahrt antippen.</p>
 {/if}
 
 {#snippet rows(list: typeof shown)}
 	<ul class="card list">
 		{#each list as d (d.tripId + d.scheduled)}
-			<li class:cancelled={d.cancelled}>
-				<div class="time">
-					<span class="t">{time(d.scheduled)}</span>
-					{#if d.cancelled}
-						<span class="delay bad">Ausfall</span>
-					{:else if d.delayMin === null}
-						<span class="delay none">Plan</span>
-					{:else if d.delayMin > 0}
-						<span class="delay late">{time(d.actual)} (+{d.delayMin})</span>
-					{:else}
-						<span class="delay ok">pünktl.</span>
+			<li>
+				{#snippet inner()}
+					<TimeCell scheduled={d.scheduled} actual={d.delayMin === null ? null : d.actual} cancelled={d.cancelled} />
+					<LineBadge line={d.line} category={d.category} />
+					<div class="text">
+						<span class="dir" class:struck={d.cancelled}>{d.direction}</span>
+						<span class="info">{[d.number, d.agency].filter(Boolean).join(' · ')}</span>
+					</div>
+					{#if d.track}
+						<span class="track" class:changed={d.trackChanged} title={d.trackChanged ? 'Gleiswechsel' : undefined}>{trackLabel(d)}</span>
 					{/if}
-				</div>
-				<span class="badge" style="background:{colorOf(d.category)}">{d.line}</span>
-				<div class="text">
-					<span class="dir">{d.direction}</span>
-					<span class="info">{[d.number, d.agency].filter(Boolean).join(' · ')}</span>
-				</div>
-				{#if d.track}
-					<span class="track" class:changed={d.trackChanged} title={d.trackChanged ? 'Gleiswechsel' : undefined}>{trackLabel(d)}</span>
+				{/snippet}
+				{#if d.cancelled}
+					<div class="row">{@render inner()}</div>
+				{:else}
+					<a class="row" href={tripUrl(d)}>{@render inner()}</a>
 				{/if}
 			</li>
 		{/each}
@@ -199,58 +184,24 @@
 		gap: 2px;
 	}
 	.list li {
+		display: block;
+	}
+	.row {
 		display: flex;
+		color: inherit;
+		text-decoration: none;
 		align-items: center;
 		gap: 10px;
 		padding: 7px 10px;
 		min-height: 44px;
 		border-radius: 6px;
 	}
-	.time {
-		width: 74px;
-		flex: none;
-		display: flex;
-		flex-direction: column;
+	a.row:hover {
+		background: var(--subtle);
 	}
-	.t {
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-	.delay {
-		font-size: 12px;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
-		font-weight: 600;
-	}
-	.delay.ok {
-		color: var(--success);
-	}
-	.delay.late {
-		color: var(--caution);
-	}
-	.delay.bad {
-		color: var(--critical);
-	}
-	.delay.none {
+	.struck {
+		text-decoration: line-through;
 		color: var(--fg2);
-		font-weight: 400;
-	}
-	.badge {
-		flex: none;
-		min-width: 54px;
-		max-width: 92px;
-		height: 22px;
-		padding: 0 6px;
-		border-radius: 4px;
-		color: #fff;
-		font-size: 12px;
-		font-weight: 600;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	.text {
 		flex: 1;
@@ -278,11 +229,6 @@
 	.track.changed {
 		color: var(--caution);
 		font-weight: 600;
-	}
-	.cancelled .t,
-	.cancelled .dir {
-		text-decoration: line-through;
-		color: var(--fg2);
 	}
 	.section {
 		font-size: 14px;

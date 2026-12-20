@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { listFavorites } from '#lib/server/favorites.ts';
+import { activeCheckin, autoCheckoutDue, lastFinished } from '#lib/server/checkins.ts';
 
 /** Aktuelle Stunde (0–23) in deutscher Zeit. */
 function berlinHour(now = new Date()): number {
@@ -7,8 +8,24 @@ function berlinHour(now = new Date()): number {
 	return Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
 }
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const userId = locals.user!.id;
 	const h = berlinHour();
 	const greeting = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
-	return { greeting, favorites: listFavorites(locals.user!.id) };
+	await autoCheckoutDue(userId);
+	const a = activeCheckin(userId);
+	const active = a
+		? { line: a.line, category: a.category, direction: a.direction, to: a.to_name, arrScheduled: a.arr_scheduled, arrActual: a.arr_actual, depScheduled: a.dep_scheduled, depActual: a.dep_actual, from: a.from_name }
+		: null;
+	// Rückmeldung nach Auschecken/Rückgängig bzw. automatischem Auschecken (letzte 2 Stunden).
+	const flash = url.searchParams.get('fahrt');
+	const last = lastFinished(userId);
+	const recent = last && last.checked_out_at && Date.now() - last.checked_out_at < 2 * 60 * 60 * 1000 ? last : null;
+	return {
+		greeting,
+		favorites: listFavorites(userId),
+		active,
+		flash: flash === 'gespeichert' || flash === 'verworfen' ? flash : null,
+		last: recent && !active ? { line: recent.line, to: recent.to_name, auto: !!recent.auto_checkout } : null
+	};
 };

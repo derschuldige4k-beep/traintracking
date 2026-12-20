@@ -87,6 +87,45 @@ const migrations: string[] = [
 		created_at INTEGER NOT NULL,
 		UNIQUE (user_id, provider, stop_id)
 	);
+	`,
+	// 5: Check-ins (aktive und abgeschlossene Fahrten). Zeiten als ISO-Text in UTC.
+	`
+	CREATE TABLE checkins (
+		id                  INTEGER PRIMARY KEY,
+		user_id             INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		provider            TEXT NOT NULL DEFAULT 'transitous',
+		status              TEXT NOT NULL CHECK (status IN ('aktiv', 'fertig')),
+		trip_id             TEXT NOT NULL,
+		line                TEXT NOT NULL,
+		number              TEXT NOT NULL DEFAULT '',
+		category            TEXT NOT NULL,
+		agency              TEXT NOT NULL DEFAULT '',
+		direction           TEXT NOT NULL DEFAULT '',
+		from_stop_id        TEXT NOT NULL,
+		from_name           TEXT NOT NULL,
+		from_lat            REAL,
+		from_lon            REAL,
+		dep_scheduled       TEXT NOT NULL,
+		dep_actual          TEXT,              -- NULL = keine Echtzeitdaten
+		dep_track           TEXT,
+		dep_track_scheduled TEXT,
+		to_stop_id          TEXT,              -- NULL, solange kein Ausstieg gewählt ist
+		to_name             TEXT,
+		to_lat              REAL,
+		to_lon              REAL,
+		arr_scheduled       TEXT,
+		arr_actual          TEXT,
+		arr_track           TEXT,
+		arr_track_scheduled TEXT,
+		distance_m          INTEGER,
+		note                TEXT NOT NULL DEFAULT '',
+		auto_checkout       INTEGER NOT NULL DEFAULT 0,
+		checked_in_at       INTEGER NOT NULL,
+		checked_out_at      INTEGER,
+		updated_at          INTEGER NOT NULL
+	);
+	CREATE UNIQUE INDEX checkins_one_active ON checkins (user_id) WHERE status = 'aktiv';
+	CREATE INDEX checkins_user_dep ON checkins (user_id, dep_scheduled);
 	`
 ];
 

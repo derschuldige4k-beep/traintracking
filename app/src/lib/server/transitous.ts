@@ -7,10 +7,17 @@ import { TRANSITOUS_URL } from '$app/env/private';
   Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
 */
 
-const USER_AGENT = 'TrainTracking/0.2 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/0.3 (+https://github.com/derschuldige4k-beep/traintracking)';
 const TIMEOUT_MS = 8000;
 
-export class TransitousError extends Error {}
+export class TransitousError extends Error {
+	constructor(
+		message: string,
+		readonly status = 0
+	) {
+		super(message);
+	}
+}
 
 // ---------- Zwischenspeicher ----------
 
@@ -40,7 +47,8 @@ async function call<T>(path: string, params: Record<string, string | number | bo
 	if (!res.ok) {
 		console.warn(`[transitous] ${path} antwortet mit ${res.status}`);
 		throw new TransitousError(
-			res.status === 429 ? 'Zu viele Anfragen an die Fahrplanauskunft. Bitte kurz warten.' : `Die Fahrplanauskunft meldet einen Fehler (${res.status}).`
+			res.status === 429 ? 'Zu viele Anfragen an die Fahrplanauskunft. Bitte kurz warten.' : `Die Fahrplanauskunft meldet einen Fehler (${res.status}).`,
+			res.status
 		);
 	}
 	return (await res.json()) as T;
@@ -147,6 +155,7 @@ export async function searchStops(text: string, near?: { lat: number; lon: numbe
 
 export type Departure = {
 	tripId: string;
+	stopId: string; // Bahnsteig/Haltepunkt der Abfahrt (für das Einchecken)
 	line: string;
 	number: string;
 	category: Category;
@@ -175,14 +184,16 @@ type MotisStopTime = {
 	tripCancelled: boolean;
 };
 
+type LineFields = { displayName?: string; routeShortName?: string; tripShortName?: string; headsign?: string; tripTo?: { name: string } };
+
 // Linienname ohne angehängte Zugnummer, z. B. „MEX12 (19384)“ → „MEX12“.
-function lineName(st: MotisStopTime): string {
+function lineName(st: LineFields): string {
 	const raw = (st.displayName || st.routeShortName || st.tripShortName || '?').trim();
 	return raw.replace(/\s*\(\d+\)$/, '') || raw;
 }
 
 // Zugnummer ohne führende Nullen; bei Bus, Tram und Sonstigem sind das meist interne Nummern.
-function tripNumber(st: MotisStopTime, category: Category): string {
+function tripNumber(st: LineFields, category: Category): string {
 	if (!['fern', 'regio', 'sbahn'].includes(category)) return '';
 	const n = (st.tripShortName ?? '').trim().replace(/^0+(?=\d)/, '');
 	if (!n || n.length > 6 || lineName(st).includes(n)) return '';
@@ -194,7 +205,7 @@ export const shortName = (name: string) => name.replace(/\bHauptbahnhof\b/g, 'Hb
 // Manche Fahrpläne liefern nur „Hauptbahnhof“ als Ziel; dann den vollständigen Endhalt nehmen.
 // Verglichen wird in Kurzform, damit „Hauptbahnhof“ auch zu „Tübingen Hbf“ passt.
 const GENERIC = new Set(['hbf', 'bahnhof', 'bf', 'zob']);
-function directionOf(st: MotisStopTime): string {
+function directionOf(st: LineFields): string {
 	const head = shortName(st.headsign ?? '');
 	const to = shortName(st.tripTo?.name ?? '');
 	if (!head) return to;
@@ -232,6 +243,7 @@ export async function departures(stopId: string, lat: number, lon: number, windo
 		const category = categoryOf(st.mode);
 		list.push({
 			tripId: st.tripId,
+			stopId: st.place.stopId ?? stopId,
 			line: lineName(st),
 			number: tripNumber(st, category),
 			category,
@@ -247,4 +259,119 @@ export async function departures(stopId: string, lat: number, lon: number, windo
 	}
 	list.sort((a, b) => Date.parse(a.scheduled) - Date.parse(b.scheduled));
 	return { stopName: data.place?.name ?? '', list };
+}
+
+// ---------- Einzelne Fahrt ----------
+
+export type TripStop = {
+	stopId: string;
+	parentId: string | null;
+	name: string;
+	lat: number;
+	lon: number;
+	arrScheduled: string | null;
+	arrActual: string | null; // null = keine Echtzeitdaten
+	depScheduled: string | null;
+	depActual: string | null;
+	track: string | null;
+	trackScheduled: string | null;
+	cancelled: boolean;
+	noExit: boolean; // Ausstieg laut Fahrplan nicht möglich
+};
+
+export type TripInfo = {
+	tripId: string;
+	line: string;
+	number: string;
+	category: Category;
+	agency: string;
+	direction: string;
+	realtime: boolean;
+	cancelled: boolean;
+	stops: TripStop[];
+};
+
+type MotisTripPlace = MotisPlace & {
+	arrival?: string;
+	departure?: string;
+	scheduledArrival?: string;
+	scheduledDeparture?: string;
+	track?: string;
+	scheduledTrack?: string;
+	cancelled?: boolean;
+	dropoffType?: string;
+};
+
+type MotisLeg = LineFields & {
+	mode: string;
+	realTime: boolean;
+	cancelled?: boolean;
+	agencyName?: string;
+	tripId?: string;
+	from: MotisTripPlace;
+	to: MotisTripPlace;
+	intermediateStops?: MotisTripPlace[];
+};
+
+function tripStop(p: MotisTripPlace, realtime: boolean, first: boolean, last: boolean): TripStop {
+	const arrScheduled = first ? null : (p.scheduledArrival ?? p.arrival ?? null);
+	const depScheduled = last ? null : (p.scheduledDeparture ?? p.departure ?? null);
+	return {
+		stopId: p.stopId ?? `${p.lat},${p.lon}`,
+		parentId: p.parentId ?? null,
+		name: shortName(p.name),
+		lat: p.lat,
+		lon: p.lon,
+		arrScheduled,
+		arrActual: realtime && arrScheduled ? (p.arrival ?? null) : null,
+		depScheduled,
+		depActual: realtime && depScheduled ? (p.departure ?? null) : null,
+		track: p.track ?? p.scheduledTrack ?? null,
+		trackScheduled: p.scheduledTrack ?? null,
+		cancelled: !!p.cancelled,
+		noExit: p.dropoffType === 'NOT_ALLOWED'
+	};
+}
+
+/** Alle Halte einer Fahrt mit Plan- und Echtzeitdaten. */
+export async function trip(tripId: string): Promise<TripInfo> {
+	const data = await cached(`trip:${tripId}:${Math.floor(Date.now() / 30000)}`, 30 * 1000, () =>
+		call<{ legs?: MotisLeg[] }>('/api/v6/trip', { tripId, language: 'de' }).catch((e) => {
+			if (e instanceof TransitousError && (e.status === 404 || e.status === 400))
+				throw new TransitousError('Diese Fahrt ist in der Fahrplanauskunft nicht (mehr) vorhanden.', e.status);
+			throw e;
+		})
+	);
+	const legs = (data.legs ?? []).filter((l) => l.from && l.to);
+	if (!legs.length) throw new TransitousError('Zu dieser Fahrt liefert die Fahrplanauskunft keine Halte.');
+
+	// Mehrere Abschnitte (z. B. Flügelzug, Linienwechsel) zu einer Halteliste zusammenfügen.
+	const stops: TripStop[] = [];
+	legs.forEach((leg, li) => {
+		const places = [leg.from, ...(leg.intermediateStops ?? []), leg.to];
+		places.forEach((p, pi) => {
+			const s = tripStop(p, leg.realTime, li === 0 && pi === 0, li === legs.length - 1 && pi === places.length - 1);
+			const prev = stops.at(-1);
+			if (prev && pi === 0 && (prev.stopId === s.stopId || prev.name === s.name)) {
+				prev.depScheduled = s.depScheduled;
+				prev.depActual = s.depActual;
+				return;
+			}
+			stops.push(s);
+		});
+	});
+
+	const leg = legs[0];
+	const category = categoryOf(leg.mode);
+	return {
+		tripId,
+		line: lineName(leg),
+		number: tripNumber(leg, category),
+		category,
+		agency: leg.agencyName ?? '',
+		direction: directionOf(leg),
+		realtime: legs.some((l) => l.realTime),
+		cancelled: legs.every((l) => !!l.cancelled),
+		stops
+	};
 }
