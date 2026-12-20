@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotifySettings from '#lib/components/NotifySettings.svelte';
+	import { version } from '$app/env';
 	import { enhance } from '$app/forms';
 	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
 	import PasskeyManager from '#lib/components/PasskeyManager.svelte';
@@ -259,7 +260,15 @@
 	</div>
 </section>
 
+<p class="ver">TrainTracking {version} · <a href="https://github.com/derschuldige4k-beep/traintracking" target="_blank" rel="noopener noreferrer">Quellcode</a> · Fahrplandaten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">Transitous</a></p>
+
 <style>
+	.ver {
+		margin: 4px 0 0;
+		font-size: 12px;
+		color: var(--fg2);
+		text-align: center;
+	}
 	.sub-title {
 		font-size: 13px;
 		font-weight: 600;

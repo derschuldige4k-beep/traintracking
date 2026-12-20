@@ -1,11 +1,14 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-node';
 import { defineConfig } from 'vite';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
 	plugins: [
 		sveltekit({
 			adapter: adapter({ out: 'build' }),
+			// Versionsnummer aus package.json, angezeigt in den Einstellungen
+			version: { name: pkg.version },
 			// Herkunftsprüfung für Formulare machen wir selbst in hooks.server.ts,
 			// damit wir bei Ablehnung eine verständliche Meldung anzeigen können.
 			csrf: { trustedOrigins: ['*'] },
