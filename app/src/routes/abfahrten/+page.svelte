@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import StarButton from '#lib/components/StarButton.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
 	import { toggleFavorite, tripUrl } from '#lib/stops.ts';
@@ -13,10 +14,32 @@
 	let filter = $state<string>('alle');
 	const present = $derived(CATEGORIES.filter((c) => data.departures.some((d) => d.category === c.id)));
 	const shown = $derived(filter === 'alle' ? data.departures : data.departures.filter((d) => d.category === filter));
-	// Transitous liefert immer mindestens 10 Abfahrten, nachts also auch spätere. Die kommen unter „Später“.
-	const hourEnd = $derived(Date.parse(data.fetchedAt) + 60 * 60 * 1000);
-	const soon = $derived(shown.filter((d) => Date.parse(d.scheduled) <= hourEnd));
-	const later = $derived(shown.filter((d) => Date.parse(d.scheduled) > hourEnd));
+	// Abschnitte: bereits abgefahren · bis Ende des Zeitraums · später (Transitous liefert nachts mindestens 10).
+	const now = $derived(Date.parse(data.fetchedAt));
+	const end = $derived(Date.parse(data.range.to));
+	const leaves = (d: (typeof shown)[number]) => Date.parse(d.cancelled || d.delayMin === null ? d.scheduled : d.actual);
+	const past = $derived(shown.filter((d) => leaves(d) < now));
+	const soon = $derived(shown.filter((d) => leaves(d) >= now && Date.parse(d.scheduled) <= end));
+	const later = $derived(shown.filter((d) => leaves(d) >= now && Date.parse(d.scheduled) > end));
+
+	// „Früher“/„Später“: Zeitraum um 30 Minuten erweitern, Scrollposition behalten.
+	let loading = $state<'' | 'frueher' | 'spaeter'>('');
+	async function extend(dir: 'frueher' | 'spaeter') {
+		const q = new URLSearchParams(page.url.search);
+		const step = 30 * 60 * 1000;
+		q.set('von', new Date(Date.parse(data.range.from) - (dir === 'frueher' ? step : 0)).toISOString());
+		q.set('bis', new Date(end + (dir === 'spaeter' ? step : 0)).toISOString());
+		loading = dir;
+		await goto(`?${q}`, { reset: false, replace: true });
+		loading = '';
+	}
+
+	// Beim Öffnen zu „jetzt“ springen, abgefahrene Züge liegen darüber.
+	let nowMark = $state<HTMLElement>();
+	let topH = $state(0);
+	onMount(() => {
+		if (past.length && !data.range.custom && nowMark) scrollTo({ top: nowMark.getBoundingClientRect().top + scrollY - topH - 8 });
+	});
 	const trackLabel = (d: { track: string | null; category: string }) => trackText(d.track, d.category);
 
 	// svelte-ignore state_referenced_locally
@@ -43,6 +66,7 @@
 
 <svelte:head><title>{data.stop.name} – Abfahrten</title></svelte:head>
 
+<div class="top" bind:clientHeight={topH}>
 <div class="head">
 	<a class="iconbtn" href="/" aria-label="Zurück">
 		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
@@ -62,22 +86,35 @@
 		{/each}
 	</div>
 {/if}
+</div>
 
 {#if data.error}
 	<div class="infobar error" role="alert"><span class="dot">!</span><span>{data.error}</span></div>
-{:else if shown.length === 0}
-	<p class="muted">In der nächsten Stunde fahren hier keine Verbindungen ab.</p>
 {:else}
+	<button class="btn more" type="button" onclick={() => extend('frueher')} disabled={!!loading}>
+		{loading === 'frueher' ? 'Lade …' : `Früher (ab ${time(new Date(Date.parse(data.range.from) - 30 * 60 * 1000).toISOString())})`}
+	</button>
+
+	{#if past.length}
+		<h2 class="section">Abgefahren</h2>
+		<div class="past">{@render rows(past)}</div>
+	{/if}
+
+	<h2 class="section now" bind:this={nowMark}>Ab jetzt <span>bis {time(data.range.to)}</span></h2>
 	{#if soon.length}
-		<h2 class="section">Nächste Stunde</h2>
 		{@render rows(soon)}
 	{:else}
-		<p class="muted">In der nächsten Stunde fährt hier nichts ab.</p>
+		<p class="muted">Bis {time(data.range.to)} fährt hier nichts mehr ab.</p>
 	{/if}
+
 	{#if later.length}
 		<h2 class="section">Später</h2>
 		{@render rows(later)}
 	{/if}
+
+	<button class="btn more" type="button" onclick={() => extend('spaeter')} disabled={!!loading}>
+		{loading === 'spaeter' ? 'Lade …' : `Später (bis ${time(new Date(end + 30 * 60 * 1000).toISOString())})`}
+	</button>
 	<p class="muted small">Zum Einchecken eine Abfahrt antippen.</p>
 {/if}
 
@@ -111,6 +148,17 @@
 <Attribution />
 
 <style>
+	.top {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		margin: -18px -16px -10px;
+		padding: 12px 16px 4px;
+		background: var(--bg);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
 	.head {
 		display: flex;
 		align-items: center;
@@ -234,6 +282,18 @@
 		font-size: 14px;
 		font-weight: 600;
 		margin: 4px 0 -4px;
+		scroll-margin-top: 12px;
+	}
+	.section span {
+		font-weight: 400;
+		color: var(--fg2);
+	}
+	.past {
+		opacity: 0.65;
+	}
+	.more {
+		align-self: stretch;
+		font-weight: 400;
 	}
 	.muted {
 		color: var(--fg2);

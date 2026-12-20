@@ -56,7 +56,7 @@ async function call<T>(path: string, params: Record<string, string | number | bo
 
 // ---------- Verkehrsmittel ----------
 
-export type Category = 'fern' | 'regio' | 'sbahn' | 'ubahn' | 'bus' | 'sonst';
+export type Category = 'fern' | 'regio' | 'sbahn' | 'ubahn' | 'tram' | 'bus' | 'sonst';
 
 const MODE_CATEGORY: Record<string, Category> = {
 	HIGHSPEED_RAIL: 'fern',
@@ -68,14 +68,24 @@ const MODE_CATEGORY: Record<string, Category> = {
 	SUBURBAN: 'sbahn',
 	SUBWAY: 'ubahn',
 	METRO: 'ubahn',
-	TRAM: 'ubahn',
+	TRAM: 'tram',
+	CABLE_TRAM: 'tram',
 	BUS: 'bus',
 	COACH: 'bus'
 };
 
 export const categoryOf = (mode: string | undefined): Category => MODE_CATEGORY[mode ?? ''] ?? 'sonst';
 
-const RAIL = new Set<Category>(['fern', 'regio', 'sbahn', 'ubahn']);
+/** Manche Verbünde führen U-/Stadtbahn und Stadtbahn-S-Bahnen als Tram – der Linienname verrät es. */
+export function refineCategory(c: Category, line: string): Category {
+	if (c !== 'tram' && c !== 'ubahn') return c;
+	const l = line.trim().toUpperCase();
+	if (/^S(\s|\d)/.test(l)) return 'sbahn';
+	if (/^(U|STB)(\s|\d)/.test(l)) return 'ubahn';
+	return c;
+}
+
+const RAIL = new Set<Category>(['fern', 'regio', 'sbahn', 'ubahn', 'tram']);
 export const kindOf = (modes: string[] | undefined): 'zug' | 'bus' =>
 	(modes ?? []).some((m) => RAIL.has(categoryOf(m))) ? 'zug' : 'bus';
 
@@ -213,15 +223,16 @@ function directionOf(st: LineFields): string {
 	return head;
 }
 
-/** Abfahrten der nächsten Stunde. Koordinaten dienen als Rückfallebene, falls die Kennung nicht passt. */
-export async function departures(stopId: string, lat: number, lon: number, windowMin = 60): Promise<{ stopName: string; list: Departure[] }> {
-	const now = new Date();
-	const data = await cached(`dep:${stopId}:${Math.floor(now.getTime() / 30000)}`, 30 * 1000, () =>
+/** Abfahrten zwischen `from` und `to`; nachts mindestens 10, auch wenn sie später liegen. */
+export async function departures(stopId: string, lat: number, lon: number, from: Date, to: Date): Promise<{ stopName: string; list: Departure[] }> {
+	const window = Math.max(60, Math.round((to.getTime() - from.getTime()) / 1000));
+	const minute = Math.floor(from.getTime() / 60000);
+	const data = await cached(`dep:${stopId}:${minute}:${window}`, 30 * 1000, () =>
 		call<{ stopTimes: MotisStopTime[]; place?: { name?: string } }>('/api/v6/stoptimes', {
 			stopId,
 			center: `${lat},${lon}`,
-			time: now.toISOString(),
-			window: windowMin * 60,
+			time: new Date(minute * 60000).toISOString(),
+			window,
 			n: 10,
 			language: 'de',
 			withAlerts: false
@@ -240,7 +251,7 @@ export async function departures(stopId: string, lat: number, lon: number, windo
 		const actual = st.place.departure ?? scheduled;
 		// Wie auf der Anzeigetafel: Minuten der angezeigten Uhrzeiten vergleichen, Sekunden abschneiden.
 		const delayMin = st.realTime ? Math.floor(Date.parse(actual) / 60000) - Math.floor(Date.parse(scheduled) / 60000) : null;
-		const category = categoryOf(st.mode);
+		const category = refineCategory(categoryOf(st.mode), lineName(st));
 		list.push({
 			tripId: st.tripId,
 			stopId: st.place.stopId ?? stopId,
@@ -362,7 +373,7 @@ export async function trip(tripId: string): Promise<TripInfo> {
 	});
 
 	const leg = legs[0];
-	const category = categoryOf(leg.mode);
+	const category = refineCategory(categoryOf(leg.mode), lineName(leg));
 	return {
 		tripId,
 		line: lineName(leg),

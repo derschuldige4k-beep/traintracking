@@ -2,7 +2,10 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { favoriteIds } from '#lib/server/favorites.ts';
 import { departures, TransitousError } from '#lib/server/transitous.ts';
-import { coords, stopId } from '#lib/server/validate.ts';
+import { coords, isoTime, stopId } from '#lib/server/validate.ts';
+
+const MIN = 60_000;
+const MAX_SPAN = 6 * 60 * MIN; // höchstens 6 Stunden auf einmal, schont die Fahrplanauskunft
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	const id = stopId(url.searchParams.get('stop'));
@@ -13,16 +16,26 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const kind = url.searchParams.get('kind') === 'bus' ? ('bus' as const) : ('zug' as const);
 	const stop = { id, name, lat: pos.lat, lon: pos.lon, kind };
 
+	// Zeitraum: Standard 30 Minuten zurück bis 30 Minuten voraus; „Früher“/„Später“ erweitern ihn.
+	const now = Date.now();
+	let from = Date.parse(isoTime(url.searchParams.get('von')) ?? '') || now - 30 * MIN;
+	let to = Date.parse(isoTime(url.searchParams.get('bis')) ?? '') || now + 30 * MIN;
+	if (to <= from) to = from + 60 * MIN;
+	if (to - from > MAX_SPAN) from = to - MAX_SPAN;
+
+	const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString(), custom: url.searchParams.has('von') || url.searchParams.has('bis') };
+	const favorite = favoriteIds(locals.user!.id).has(id);
 	try {
-		const result = await departures(id, pos.lat, pos.lon, 60);
+		const result = await departures(id, pos.lat, pos.lon, new Date(from), new Date(to));
 		return {
-			stop: { ...stop, name: name || result.stopName, favorite: favoriteIds(locals.user!.id).has(id) },
+			stop: { ...stop, name: name || result.stopName, favorite },
 			departures: result.list,
+			range,
 			fetchedAt: new Date().toISOString(),
 			error: null as string | null
 		};
 	} catch (e) {
 		if (!(e instanceof TransitousError)) throw e;
-		return { stop: { ...stop, favorite: favoriteIds(locals.user!.id).has(id) }, departures: [], fetchedAt: new Date().toISOString(), error: e.message };
+		return { stop: { ...stop, favorite }, departures: [], range, fetchedAt: new Date().toISOString(), error: e.message };
 	}
 };

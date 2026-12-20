@@ -5,7 +5,7 @@
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
-	import { duration, hm, trackLabel } from '#lib/lines.ts';
+	import { atStop, duration, hm, trackLabel } from '#lib/lines.ts';
 
 	let { data, form } = $props();
 
@@ -112,7 +112,7 @@
 			<span>Nächster Halt: {[next.name, hm(next.arrActual ?? next.arrScheduled), trackLabel(next.track, cat)].filter(Boolean).join(' · ')}</span>
 		{/if}
 		{#if hasExit && c.arr_track}
-			<span>Ausstieg {cat === 'bus' || cat === 'ubahn' ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
+			<span>Ausstieg {atStop(cat) ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
 		{/if}
 	</div>
 </section>

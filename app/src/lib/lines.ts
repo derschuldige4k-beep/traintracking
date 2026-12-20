@@ -1,15 +1,56 @@
 // Gemeinsame Anzeige-Helfer für Linien und Zeiten (Browser und Server).
 
 export const CATEGORIES = [
-	{ id: 'fern', label: 'Fernverkehr', color: '#1F3B73' },
-	{ id: 'regio', label: 'Regional', color: '#B3261E' },
-	{ id: 'sbahn', label: 'S-Bahn', color: '#2E7D4F' },
-	{ id: 'ubahn', label: 'U-Bahn/Tram', color: '#9C4A00' },
-	{ id: 'bus', label: 'Bus', color: '#7B3FA0' },
-	{ id: 'sonst', label: 'Sonstige', color: '#5A6270' }
+	{ id: 'fern', label: 'Fernverkehr' },
+	{ id: 'regio', label: 'Regional' },
+	{ id: 'sbahn', label: 'S-Bahn' },
+	{ id: 'ubahn', label: 'U-/Stadtbahn' },
+	{ id: 'tram', label: 'Tram' },
+	{ id: 'bus', label: 'Bus' },
+	{ id: 'sonst', label: 'Sonstige' }
 ] as const;
 
-export const colorOf = (c: string) => CATEGORIES.find((x) => x.id === c)?.color ?? '#5A6270';
+// Linienfarben wie bei travelynx: zuerst nach Liniennamen, sonst nach Verkehrsmittel.
+const STYLE = {
+	fern: { bg: '#B3261E', fg: '#ffffff' }, // ICE, IC, EC … rot
+	re: { bg: '#1F3B73', fg: '#ffffff' }, // RE dunkelblau
+	rb: { bg: '#6CB4EE', fg: '#0B1A2A' }, // RB, MEX, IRE … hellblau
+	sbahn: { bg: '#2E8B57', fg: '#ffffff' }, // S-Bahn grün
+	ubahn: { bg: '#F5C400', fg: '#1A1A1A' }, // U-/Stadtbahn gelb
+	tram: { bg: '#E0413A', fg: '#ffffff' }, // Straßenbahn rot
+	bus: { bg: '#7B3FA0', fg: '#ffffff' }, // Bus lila
+	sonst: { bg: '#5A6270', fg: '#ffffff' }
+} as const;
+
+export function lineStyle(line: string, category: string): { bg: string; fg: string } {
+	const l = line.trim().toUpperCase();
+	if (/^(ICE|ICD|IC|EC|ECE|EN|NJ|RJX?|TGV|FLX|ES|EST|IR|D)(\s|\d|$)/.test(l)) return STYLE.fern;
+	if (/^IRE(\s|\d|$)/.test(l)) return STYLE.rb;
+	if (/^RE(\s|\d|$)/.test(l)) return STYLE.re;
+	if (/^(RB|MEX|RS|R)(\s|\d|$)/.test(l)) return STYLE.rb;
+	if (/^S(\s|\d)/.test(l)) return STYLE.sbahn;
+	if (/^(U|STB|STADTBAHN)(\s|\d)/.test(l)) return STYLE.ubahn;
+	if (/^(STR|TRAM|T)(\s|\d)/.test(l)) return STYLE.tram;
+	switch (category) {
+		case 'fern':
+			return STYLE.fern;
+		case 'regio':
+			return STYLE.rb;
+		case 'sbahn':
+			return STYLE.sbahn;
+		case 'ubahn':
+			return STYLE.ubahn;
+		case 'tram':
+			return STYLE.tram;
+		case 'bus':
+			return STYLE.bus;
+		default:
+			return STYLE.sonst;
+	}
+}
+
+/** Bus, Tram und Stadtbahn halten an Steigen, Züge an Gleisen. */
+export const atStop = (category: string) => category === 'bus' || category === 'tram' || category === 'ubahn';
 
 const fmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 export const hm = (iso: string | null | undefined) => (iso ? fmt.format(new Date(iso)) : '–');
@@ -23,7 +64,7 @@ export function delayMin(scheduled: string | null, actual: string | null): numbe
 /** Gleis oder Steig, je nach Verkehrsmittel. */
 export function trackLabel(track: string | null | undefined, category: string): string {
 	if (!track) return '';
-	if (category === 'bus' || category === 'ubahn') return /^\d/.test(track) ? `Steig ${track}` : track;
+	if (atStop(category)) return /^\d/.test(track) ? `Steig ${track}` : track;
 	return `Gl. ${track}`;
 }
 

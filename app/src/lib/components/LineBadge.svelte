@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { colorOf } from '#lib/lines.ts';
+	import { lineStyle } from '#lib/lines.ts';
 	let { line, category, size = 'normal' }: { line: string; category: string; size?: 'normal' | 'large' } = $props();
+	const st = $derived(lineStyle(line, category));
 </script>
 
-<span class="badge" class:large={size === 'large'} style="background:{colorOf(category)}">{line}</span>
+<span class="badge" class:large={size === 'large'} style="background:{st.bg};color:{st.fg}">{line}</span>
 
 <style>
 	.badge {
@@ -13,7 +14,6 @@
 		height: 22px;
 		padding: 0 6px;
 		border-radius: 4px;
-		color: #fff;
 		font-size: 12px;
 		font-weight: 600;
 		display: inline-flex;
