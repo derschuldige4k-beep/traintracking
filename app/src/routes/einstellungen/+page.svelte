@@ -81,6 +81,19 @@
 </section>
 
 <section>
+	<h2 class="section-title">Daten</h2>
+	<div class="card block">
+		<div class="row">
+			<div>
+				<div class="value">Aus travelynx importieren</div>
+				<div class="status">Bisherige Fahrten aus dem JSON-Export übernehmen</div>
+			</div>
+			<a class="btn" href="/einstellungen/import">Öffnen</a>
+		</div>
+	</div>
+</section>
+
+<section>
 	<h2 class="section-title">Sicherheit</h2>
 	<div class="card block">
 		<div class="row">

@@ -70,7 +70,34 @@ function top<T>(map: Map<string, T & { count: number }>, n: number) {
 	return [...map.values()].sort((a, b) => b.count - a.count).slice(0, n);
 }
 
+/**
+ * Halte nach Ort zusammenfassen: Namen unterscheiden sich je nach Datenquelle („Lauffen(Neckar)“ / „Lauffen (N)“).
+ * Halte bis 300 m Abstand gelten als derselbe; angezeigt wird der Name der neuesten Fahrt.
+ */
+function stationNamer(trips: Trip[]) {
+	const clusters: { lat: number; lon: number; name: string }[] = [];
+	const cache = new Map<string, string>();
+	const find = (name: string, lat: number | null, lon: number | null): string => {
+		if (lat == null || lon == null) return name;
+		const key = `${name}|${lat.toFixed(4)}|${lon.toFixed(4)}`;
+		const hit = cache.get(key);
+		if (hit) return hit;
+		const k = Math.cos((lat * Math.PI) / 180);
+		let c = clusters.find((c) => Math.hypot((c.lat - lat) * 111320, (c.lon - lon) * 111320 * k) < 300);
+		if (!c) clusters.push((c = { lat, lon, name }));
+		cache.set(key, c.name);
+		return c.name;
+	};
+	// neueste zuerst, damit deren Namen gewinnen
+	for (const t of [...trips].sort((a, b) => b.dep_scheduled.localeCompare(a.dep_scheduled))) {
+		find(t.from_name, t.from_lat, t.from_lon);
+		if (t.to_name) find(t.to_name, t.to_lat, t.to_lon);
+	}
+	return find;
+}
+
 export function computeStats(trips: Trip[]): Stats {
+	const station = stationNamer(trips);
 	const byMonth = Array(12).fill(0);
 	const cats = new Map<string, { category: string; count: number; km: number }>();
 	const lines = new Map<string, { line: string; category: string; count: number }>();
@@ -105,14 +132,16 @@ export function computeStats(trips: Trip[]): Stats {
 		const l = lines.get(t.line) ?? { line: t.line, category: t.category, count: 0 };
 		l.count++;
 		lines.set(t.line, l);
-		for (const name of [t.from_name, t.to_name]) {
+		const fromN = station(t.from_name, t.from_lat, t.from_lon);
+		const toN = t.to_name ? station(t.to_name, t.to_lat, t.to_lon) : '';
+		for (const name of [fromN, toN]) {
 			if (!name) continue;
 			const s = stations.get(name) ?? { name, count: 0 };
 			s.count++;
 			stations.set(name, s);
 		}
 		// Hin- und Rückrichtung zählen als dieselbe Strecke
-		const [a, b] = [t.from_name, t.to_name ?? ''].sort();
+		const [a, b] = [fromN, toN].sort();
 		const key = `${a}→${b}`;
 		const r = routes.get(key) ?? { from: a, to: b, count: 0 };
 		r.count++;

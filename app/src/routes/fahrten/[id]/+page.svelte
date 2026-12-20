@@ -25,7 +25,7 @@
 			['Zugnummer', t.number],
 			['Betreiber', t.agency],
 			['Richtung', t.direction],
-			['Erfasst', t.provider === 'manuell' ? 'von Hand eingetragen' : t.checked_in_at === t.checked_out_at ? 'nachgetragen' : t.auto_checkout ? 'automatisch ausgecheckt' : 'ausgecheckt']
+			['Erfasst', t.provider === 'travelynx' ? 'aus travelynx importiert' : t.provider === 'manuell' ? 'von Hand eingetragen' : t.checked_in_at === t.checked_out_at ? 'nachgetragen' : t.auto_checkout ? 'automatisch ausgecheckt' : 'ausgecheckt']
 		].filter(([, v]) => v)
 	);
 
@@ -117,7 +117,8 @@
 		flex: 1;
 		min-width: 0;
 		font-size: 22px;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		hyphens: auto;
 	}
 	.iconbtn {
 		width: 44px;
