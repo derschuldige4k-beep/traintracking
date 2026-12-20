@@ -27,13 +27,16 @@
 	let layer: Leaflet.LayerGroup | null = null;
 	let fitted = '';
 	let ro: ResizeObserver | null = null;
+	let renderer: Leaflet.Canvas | null = null;
 
 	onMount(() => {
 		let destroyed = false;
 		import('leaflet').then((mod) => {
 			if (destroyed || !el) return;
 			L = mod.default ?? mod;
-			map = L.map(el, { zoomControl: true, attributionControl: true, preferCanvas: true, zoomSnap: 0.25, zoomDelta: 0.5 }).setView([51.1, 10.4], 6);
+			// Canvas mit großzügiger Trefferfläche: Linien sind dünn, Finger nicht (14 px um jede Linie zählen als Treffer)
+			renderer = L.canvas({ tolerance: 14, padding: 0.5 });
+			map = L.map(el, { zoomControl: true, attributionControl: true, preferCanvas: true, renderer, zoomSnap: 0.25, zoomDelta: 0.5, tapTolerance: 20 }).setView([51.1, 10.4], 6);
 			L.tileLayer('/karte/kacheln/{z}/{x}/{y}.png', {
 				maxZoom: 18,
 				minZoom: 4,
@@ -77,8 +80,8 @@
 		for (const l of lines) {
 			if (l.points.length < 2) continue;
 			// weißer Rand unter der Linie: hebt auch dunkle Farben (RE, Fernverkehr) auf dunkler Karte ab
-			L.polyline(l.points, { color: '#ffffff', weight: (l.weight ?? 5) + 3, opacity: 0.85, interactive: false, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
-			const pl = L.polyline(l.points, { color: l.color, weight: l.weight ?? 5, opacity: 1, dashArray: l.dashed ? '8 7' : undefined, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+			L.polyline(l.points, { color: '#ffffff', weight: (l.weight ?? 5) + 3, opacity: 0.85, interactive: false, lineCap: 'round', lineJoin: 'round', renderer: renderer ?? undefined }).addTo(layer);
+			const pl = L.polyline(l.points, { color: l.color, weight: l.weight ?? 5, opacity: 1, dashArray: l.dashed ? '8 7' : undefined, lineCap: 'round', lineJoin: 'round', renderer: renderer ?? undefined }).addTo(layer);
 			if (l.popup) pl.bindPopup(popupEl(l.popup));
 			bounds.push(...l.points);
 		}
