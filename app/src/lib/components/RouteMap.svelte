@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import 'leaflet/dist/leaflet.css';
+	import { page } from '$app/state';
 	import type * as Leaflet from 'leaflet';
 
 	/*
@@ -72,12 +73,12 @@
 		if (!L || !map || !layer) return;
 		layer.clearLayers();
 		const bounds: LatLon[] = [];
-		const card = getComputedStyle(el!).getPropertyValue('--card').trim() || '#fff';
+		const card = '#ffffff';
 		for (const l of lines) {
 			if (l.points.length < 2) continue;
-			// heller Rand unter der Linie, damit sie auf jeder Kachel lesbar bleibt
-			L.polyline(l.points, { color: card, weight: (l.weight ?? 4) + 3, opacity: 0.9, interactive: false }).addTo(layer);
-			const pl = L.polyline(l.points, { color: l.color, weight: l.weight ?? 4, opacity: 0.95, dashArray: l.dashed ? '6 6' : undefined, lineCap: 'round' }).addTo(layer);
+			// weißer Rand unter der Linie: hebt auch dunkle Farben (RE, Fernverkehr) auf dunkler Karte ab
+			L.polyline(l.points, { color: '#ffffff', weight: (l.weight ?? 5) + 3, opacity: 0.85, interactive: false, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+			const pl = L.polyline(l.points, { color: l.color, weight: l.weight ?? 5, opacity: 1, dashArray: l.dashed ? '8 7' : undefined, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
 			if (l.popup) pl.bindPopup(popupEl(l.popup));
 			bounds.push(...l.points);
 		}
@@ -108,7 +109,7 @@
 	});
 </script>
 
-<div class="map card" bind:this={el} style="height:{typeof height === 'number' ? `${height}px` : height}" role="region" aria-label="Karte"></div>
+<div class="map card" data-map={page.data.mapStyle ?? 'auto'} bind:this={el} style="height:{typeof height === 'number' ? `${height}px` : height}" role="region" aria-label="Karte"></div>
 
 <style>
 	.map {

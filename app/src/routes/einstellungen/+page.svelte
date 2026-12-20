@@ -11,6 +11,14 @@
 		{ value: 'system', label: 'Wie das System' }
 	] as const;
 
+	const mapOptions = [
+		{ value: 'auto', label: 'Automatisch', hint: 'grau, passend zum Design' },
+		{ value: 'hell', label: 'Hell', hint: 'hellgrau' },
+		{ value: 'dunkel', label: 'Dunkel', hint: 'dunkelgrau' },
+		{ value: 'farbig', label: 'Farbig', hint: 'normale OpenStreetMap-Karte' }
+	] as const;
+	let mapForm: HTMLFormElement;
+
 	// svelte-ignore state_referenced_locally
 	let theme = $state(data.theme);
 	let themeForm: HTMLFormElement;
@@ -51,6 +59,20 @@
 				<label class="option">
 					<input type="radio" name="theme" value={o.value} checked={theme === o.value} onchange={() => choose(o.value)} />
 					<span>{o.label}</span>
+				</label>
+			{/each}
+		</fieldset>
+		<noscript><button class="btn" type="submit">Speichern</button></noscript>
+	</form>
+
+	<form method="POST" action="?/karte" bind:this={mapForm} use:enhance={() => async ({ update }) => update({ reset: false, invalidateAll: true })}>
+		<h3 class="sub-title">Karte</h3>
+		<fieldset class="card options">
+			<legend class="sr-only">Kartendarstellung</legend>
+			{#each mapOptions as o (o.value)}
+				<label class="option">
+					<input type="radio" name="karte" value={o.value} checked={data.mapStyle === o.value} onchange={() => mapForm.requestSubmit()} />
+					<span>{o.label} <small>{o.hint}</small></span>
 				</label>
 			{/each}
 		</fieldset>
@@ -143,6 +165,17 @@
 </section>
 
 <style>
+	.sub-title {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--fg2);
+		margin: 14px 0 8px;
+	}
+	.option small {
+		color: var(--fg2);
+		font-size: 12px;
+		margin-left: 4px;
+	}
 	section {
 		display: flex;
 		flex-direction: column;

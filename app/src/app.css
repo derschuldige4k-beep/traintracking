@@ -244,14 +244,22 @@ a:focus-visible {
 	font: inherit;
 	background: var(--subtle);
 }
-/* Im dunklen Design die hellen OSM-Kacheln abdunkeln */
-[data-theme='dunkel'] .leaflet-tile-pane {
-	filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85);
+/* Kartendarstellung: graue Kacheln, damit die farbigen Strecken hervorstechen */
+.map[data-map='hell'] .leaflet-tile-pane,
+.map[data-map='auto'] .leaflet-tile-pane {
+	filter: grayscale(1) brightness(1.1) contrast(0.7);
+}
+.map[data-map='dunkel'] .leaflet-tile-pane,
+[data-theme='dunkel'] .map[data-map='auto'] .leaflet-tile-pane {
+	filter: grayscale(1) invert(1) brightness(0.8) contrast(0.85);
 }
 @media (prefers-color-scheme: dark) {
-	[data-theme='system'] .leaflet-tile-pane {
-		filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85);
+	[data-theme='system'] .map[data-map='auto'] .leaflet-tile-pane {
+		filter: grayscale(1) invert(1) brightness(0.8) contrast(0.85);
 	}
+}
+.map[data-map='farbig'] .leaflet-tile-pane {
+	filter: none;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {

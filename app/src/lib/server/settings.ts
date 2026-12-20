@@ -35,3 +35,22 @@ export function setTheme(cookies: Cookies, userId: number, theme: Theme) {
 		maxAge: 60 * 60 * 24 * 365
 	});
 }
+
+// Kartendarstellung: graue Karte passend zum Design (auto), immer hell/dunkel oder farbige OSM-Karte.
+export const MAP_STYLES = ['auto', 'hell', 'dunkel', 'farbig'] as const;
+export type MapStyle = (typeof MAP_STYLES)[number];
+export const isMapStyle = (v: unknown): v is MapStyle => typeof v === 'string' && (MAP_STYLES as readonly string[]).includes(v);
+
+export function getMapStyle(userId: number): MapStyle {
+	const row = getDb().prepare("SELECT value FROM settings WHERE user_id = ? AND key = 'map_style'").get(userId) as { value: string } | undefined;
+	return row && isMapStyle(row.value) ? row.value : 'auto';
+}
+
+export function setMapStyle(userId: number, style: MapStyle) {
+	getDb()
+		.prepare(
+			`INSERT INTO settings (user_id, key, value) VALUES (?, 'map_style', ?)
+			 ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`
+		)
+		.run(userId, style);
+}

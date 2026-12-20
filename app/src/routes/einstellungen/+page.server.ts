@@ -10,13 +10,14 @@ import {
 	verifyPassword
 } from '#lib/server/auth.ts';
 import { deletePasskey, listPasskeys, renamePasskey } from '#lib/server/passkeys.ts';
-import { getTheme, isTheme, setTheme } from '#lib/server/settings.ts';
+import { getMapStyle, getTheme, isMapStyle, isTheme, setMapStyle, setTheme } from '#lib/server/settings.ts';
 import { checkSecondFactor } from '#lib/server/twofactor.ts';
 
 export const load: PageServerLoad = ({ cookies, locals, url }) => {
 	const user = findUserById(locals.user!.id)!;
 	return {
 		theme: getTheme(cookies, user.id),
+		mapStyle: getMapStyle(user.id),
 		totpEnabled: !!user.totp_secret,
 		recoveryLeft: user.totp_secret ? remainingRecoveryCodes(user.id) : 0,
 		usedRecovery: url.searchParams.has('wiederherstellung'),
@@ -30,6 +31,14 @@ export const actions: Actions = {
 		const theme = form.get('theme');
 		if (!isTheme(theme)) return fail(400, { message: 'Unbekanntes Design.' });
 		setTheme(cookies, locals.user!.id, theme);
+		return { saved: true };
+	},
+
+	karte: async ({ request, locals }) => {
+		const form = await request.formData();
+		const style = form.get('karte');
+		if (!isMapStyle(style)) return fail(400, { message: 'Unbekannte Kartendarstellung.' });
+		setMapStyle(locals.user!.id, style);
 		return { saved: true };
 	},
 

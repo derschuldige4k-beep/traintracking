@@ -17,7 +17,7 @@
 			points: t.geometry ? decodePolyline(t.geometry) : t.straight!,
 			color: lineStyle(t.line, t.category).bg,
 			dashed: !t.geometry,
-			weight: 3,
+			weight: 4,
 			popup: { title: `${t.line}: ${t.from} → ${t.to}`, sub: `${dayLabel(t.dep)}${t.km ? ` · ${km(t.km)}` : ''}`, href: `/fahrten/${t.id}` }
 		}))
 	);
