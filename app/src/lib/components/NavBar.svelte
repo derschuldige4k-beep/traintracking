@@ -1,16 +1,18 @@
 <script lang="ts">
 	let { current }: { current: string } = $props();
 
-	// "Fahrten" und "Karte" folgen in späteren Schritten.
+	// "Karte" folgt in einem späteren Schritt.
 	const items = [
 		{ href: '/', label: 'Start', icon: 'home', ready: true },
-		{ href: '/fahrten', label: 'Fahrten', icon: 'list', ready: false },
+		{ href: '/fahrten', label: 'Fahrten', icon: 'list', ready: true },
 		{ href: '/karte', label: 'Karte', icon: 'map', ready: false },
 		{ href: '/einstellungen', label: 'Einstellungen', icon: 'gear', ready: true }
 	];
 
-	const isActive = (href: string) =>
-		href === '/' ? ['/', '/abfahrten', '/fahrt', '/unterwegs'].some((p) => (p === '/' ? current === '/' : current.startsWith(p))) : current.startsWith(href);
+	// Pfad gehört zu einem Bereich, wenn er genau passt oder darunter liegt („/fahrt“ ≠ „/fahrten“).
+	const under = (path: string, base: string) => path === base || path.startsWith(base + '/');
+	const START = ['/abfahrten', '/fahrt', '/unterwegs'];
+	const isActive = (href: string) => (href === '/' ? current === '/' || START.some((p) => under(current, p)) : under(current, href));
 </script>
 
 <nav aria-label="Hauptnavigation">

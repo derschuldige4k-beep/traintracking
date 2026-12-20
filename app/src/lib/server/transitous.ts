@@ -7,7 +7,7 @@ import { TRANSITOUS_URL } from '$app/env/private';
   Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
 */
 
-const USER_AGENT = 'TrainTracking/0.3 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/0.4 (+https://github.com/derschuldige4k-beep/traintracking)';
 const TIMEOUT_MS = 8000;
 
 export class TransitousError extends Error {

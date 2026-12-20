@@ -1,0 +1,185 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import LineBadge from '#lib/components/LineBadge.svelte';
+	import TimeCell from '#lib/components/TimeCell.svelte';
+	import { CATEGORIES, delayMin, duration, km, longDate, trackLabel } from '#lib/lines.ts';
+
+	let { data, form } = $props();
+	const t = $derived(data.trip);
+
+	const dur = $derived.by(() => {
+		const d = Date.parse(t.arr_actual ?? t.arr_scheduled ?? '') - Date.parse(t.dep_actual ?? t.dep_scheduled);
+		return Number.isFinite(d) && d > 0 ? duration(d) : '–';
+	});
+	const arrDelay = $derived(delayMin(t.arr_scheduled, t.arr_actual));
+	const facts = $derived(
+		[
+			['Datum', longDate(t.dep_scheduled)],
+			['Dauer', dur],
+			['Strecke', t.distance_m ? `${km(t.distance_m / 1000)} (Luftlinie zwischen Halten)` : '–'],
+			['Ankunft', arrDelay === null ? 'keine Echtzeitdaten' : arrDelay > 0 ? `${arrDelay} min verspätet` : 'pünktlich'],
+			['Verkehrsmittel', CATEGORIES.find((c) => c.id === t.category)?.label ?? t.category],
+			['Zugnummer', t.number],
+			['Betreiber', t.agency],
+			['Richtung', t.direction],
+			['Ausgecheckt', t.auto_checkout ? 'automatisch' : 'manuell']
+		].filter(([, v]) => v)
+	);
+
+	// svelte-ignore state_referenced_locally
+	let note = $state(data.trip.note);
+	function confirmDelete(e: Event) {
+		if (!confirm('Diese Fahrt endgültig löschen? Das lässt sich nicht rückgängig machen.')) e.preventDefault();
+	}
+	function back() {
+		if (history.length > 1) history.back();
+		else location.href = '/fahrten';
+	}
+</script>
+
+<svelte:head><title>{t.line} {t.from_name} → {t.to_name} – TrainTracking</title></svelte:head>
+
+<div class="head">
+	<button class="iconbtn" type="button" aria-label="Zurück" onclick={back}>
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+	</button>
+	<LineBadge line={t.line} category={t.category} size="large" />
+	<h1>{t.to_name}</h1>
+</div>
+
+{#if form?.message}
+	<div class="infobar error" role="alert"><span class="dot">!</span><span>{form.message}</span></div>
+{/if}
+
+<section class="card journey">
+	<div class="end">
+		<TimeCell scheduled={t.dep_scheduled} actual={t.dep_actual} showPlan={false} />
+		<span class="name">{t.from_name}</span>
+		{#if t.dep_track}<span class="track">{trackLabel(t.dep_track, t.category)}</span>{/if}
+	</div>
+	<span class="line" aria-hidden="true"></span>
+	<div class="end">
+		<TimeCell scheduled={t.arr_scheduled} actual={t.arr_actual} showPlan={false} />
+		<span class="name">{t.to_name}</span>
+		{#if t.arr_track}<span class="track">{trackLabel(t.arr_track, t.category)}</span>{/if}
+	</div>
+</section>
+
+<dl class="card facts">
+	{#each facts as [k, v] (k)}
+		<dt>{k}</dt>
+		<dd>{v}</dd>
+	{/each}
+</dl>
+
+<form method="POST" action="?/notiz" class="note" use:enhance={() => async ({ update }) => update({ reset: false })}>
+	<label class="section-title" for="notiz">Notiz</label>
+	<textarea id="notiz" name="notiz" rows="3" maxlength="1000" bind:value={note} placeholder="z. B. Wagen 5, Platz 42"></textarea>
+	<div class="note-actions">
+		{#if form?.saved}<span class="saved">Gespeichert</span>{/if}
+		<button class="btn" type="submit">Notiz speichern</button>
+	</div>
+</form>
+
+<form method="POST" action="?/loeschen" use:enhance>
+	<button class="btn danger del" type="submit" onclick={confirmDelete}>Fahrt löschen</button>
+</form>
+
+<style>
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.head h1 {
+		font-size: 22px;
+		overflow-wrap: anywhere;
+	}
+	.iconbtn {
+		width: 44px;
+		height: 44px;
+		flex: none;
+		border: 0;
+		background: transparent;
+		border-radius: 6px;
+		color: var(--fg);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+	}
+	.journey {
+		padding: 14px;
+		display: flex;
+		flex-direction: column;
+	}
+	.end {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.line {
+		width: 2px;
+		height: 18px;
+		margin: 4px 0 4px 20px;
+		background: var(--ctrl-stroke);
+		border-radius: 1px;
+	}
+	.name {
+		flex: 1;
+		min-width: 0;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.track {
+		font-size: 13px;
+		color: var(--fg2);
+	}
+	.facts {
+		margin: 0;
+		padding: 12px 14px;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 8px 16px;
+		font-size: 14px;
+	}
+	dt {
+		color: var(--fg2);
+	}
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.note {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	textarea {
+		padding: 10px 12px;
+		border-radius: 6px;
+		border: 1px solid var(--ctrl-stroke);
+		border-bottom: 2px solid var(--fg2);
+		background: var(--ctrl);
+		color: var(--fg);
+		font: inherit;
+		resize: vertical;
+	}
+	textarea:focus {
+		outline: none;
+		border-bottom-color: var(--accent);
+	}
+	.note-actions {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+	}
+	.saved {
+		font-size: 13px;
+		color: var(--success);
+	}
+	.del {
+		width: 100%;
+	}
+</style>

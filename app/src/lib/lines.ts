@@ -17,7 +17,7 @@ const STYLE = {
 	rb: { bg: '#6CB4EE', fg: '#0B1A2A' }, // RB, MEX, IRE … hellblau
 	sbahn: { bg: '#2E8B57', fg: '#ffffff' }, // S-Bahn grün
 	ubahn: { bg: '#F5C400', fg: '#1A1A1A' }, // U-/Stadtbahn gelb
-	tram: { bg: '#E0413A', fg: '#ffffff' }, // Straßenbahn rot
+	tram: { bg: '#F5C400', fg: '#1A1A1A' }, // Straßenbahn gelb (wie U-/Stadtbahn)
 	bus: { bg: '#7B3FA0', fg: '#ffffff' }, // Bus lila
 	sonst: { bg: '#5A6270', fg: '#ffffff' }
 } as const;
@@ -74,3 +74,16 @@ export function duration(ms: number): string {
 	if (m < 60) return `${m} min`;
 	return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
+
+const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'Europe/Berlin' });
+const longFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' });
+const monthFmt = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' });
+
+/** „So., 20.12.“ */
+export const dayLabel = (iso: string) => dayFmt.format(new Date(iso));
+/** „Sonntag, 20. Dezember 2026“ */
+export const longDate = (iso: string) => longFmt.format(new Date(iso));
+/** „Dezember 2026“ */
+export const monthLabel = (iso: string) => monthFmt.format(new Date(iso));
+
+export const km = (n: number) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n)} km`;
