@@ -55,6 +55,9 @@
 		runError = null;
 		const sum = { imported: 0, duplicates: 0, invalid: 0 };
 		try {
+			// Vorher eine Sicherung anlegen, damit sich ein missglückter Import zurückspielen lässt
+			const b = await fetch('/api/sicherung', { method: 'POST' });
+			if (!b.ok) throw new Error('Sicherung vor dem Import fehlgeschlagen');
 			for (let i = 0; i < trips.length; i += IMPORT_BATCH) {
 				const res = await fetch('/api/import/travelynx', {
 					method: 'POST',

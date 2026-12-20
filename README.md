@@ -45,8 +45,34 @@ automatisch eingespielt (im Log: `Migration … eingespielt`).
 
 ## Datensicherung
 
-Alle Daten liegen in `data/traintracking.db`. Sicherungen davon wie Passwörter behandeln:
-sie enthalten u. a. das Zwei-Faktor-Geheimnis.
+Alle Daten liegen in `data/traintracking.db`. Die App sichert sie selbst:
+
+- **täglich ab 3:30 Uhr** (verpasste Sicherungen werden beim nächsten Start nachgeholt),
+- **vor jedem Import** und vor „Import rückgängig“,
+- auf Knopfdruck unter *Einstellungen → Datensicherung*.
+
+Die Sicherungen landen gepackt in `data/backups/` (`traintracking-JJJJ-MM-TT-taeglich.db.gz`).
+Aufbewahrt werden die letzten 14 täglichen, 10 manuellen und 5 Sicherungen vor Importen.
+Vor dem Packen wird jede Kopie auf Fehler geprüft.
+
+Optional in `.env`: `BACKUP_KEEP` (Anzahl täglicher Sicherungen) und `BACKUP_DIR` (anderer Ordner im Container).
+
+**Wichtig:** Die Sicherungen enthalten auch Passwort-Hash, Zwei-Faktor-Geheimnis und Passkeys.
+Wie Passwörter behandeln. Und regelmäßig auf ein anderes Gerät kopieren – eine Sicherung auf
+derselben Platte hilft nicht bei einem Plattendefekt.
+
+### Wiederherstellen
+
+Auf dem Server im Ordner der App (die aktuelle Datenbank wird dabei nur beiseitegelegt, nicht gelöscht):
+
+```bash
+docker compose stop traintracking
+mkdir -p data/vor-wiederherstellung
+mv data/traintracking.db* data/vor-wiederherstellung/
+gunzip -c data/backups/traintracking-JJJJ-MM-TT-taeglich.db.gz > data/traintracking.db
+sudo chown 1000:1000 data/traintracking.db
+docker compose start traintracking
+```
 
 ## Lizenz
 

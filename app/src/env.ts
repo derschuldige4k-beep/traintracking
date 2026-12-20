@@ -22,6 +22,19 @@ export const variables = defineEnvVars({
 		description: 'Vorlage für Kartenkacheln, die der Server abruft und zwischenspeichert ({z}/{x}/{y})',
 		schema: (v) => v || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 	},
+	BACKUP_DIR: {
+		description: 'Ordner für automatische Sicherungen (leer = <Datenbank-Ordner>/backups)',
+		schema: (v) => v ?? ''
+	},
+	BACKUP_KEEP: {
+		description: 'Anzahl aufbewahrter täglicher Sicherungen (1–365)',
+		schema: (v) => {
+			if (v === undefined || v === '') return 14;
+			const n = Number(v);
+			if (!Number.isInteger(n) || n < 1 || n > 365) throw new Error('BACKUP_KEEP muss eine ganze Zahl von 1 bis 365 sein');
+			return n;
+		}
+	},
 	SESSION_DAYS: {
 		description: 'Gültigkeit einer Anmeldung in Tagen (1–365)',
 		schema: (v) => {

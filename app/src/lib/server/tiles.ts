@@ -9,7 +9,7 @@ import { DATABASE_PATH, TILE_URL } from '$app/env/private';
   kein Vorab-Herunterladen ganzer Gebiete, Quellenangabe in der Karte.
 */
 
-const USER_AGENT = 'TrainTracking/0.11 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/0.12 (+https://github.com/derschuldige4k-beep/traintracking)';
 const DIR = join(dirname(DATABASE_PATH), 'tiles');
 const FRESH_MS = 14 * 24 * 3600 * 1000; // 14 Tage frisch
 const PURGE_MS = 120 * 24 * 3600 * 1000; // nach 120 Tagen ohne Erneuerung löschen

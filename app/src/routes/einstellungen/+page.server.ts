@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { createBackup, DIR as BACKUP_DIR, listBackups } from '#lib/server/backup.ts';
 import {
 	disableTotp,
 	findUserById,
@@ -13,7 +14,7 @@ import { deletePasskey, listPasskeys, renamePasskey } from '#lib/server/passkeys
 import { getMapStyle, getSkin, getTheme, isMapStyle, isSkin, isTheme, setMapStyle, setSkin, setTheme } from '#lib/server/settings.ts';
 import { checkSecondFactor } from '#lib/server/twofactor.ts';
 
-export const load: PageServerLoad = ({ cookies, locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = findUserById(locals.user!.id)!;
 	return {
 		theme: getTheme(cookies, user.id),
@@ -22,7 +23,9 @@ export const load: PageServerLoad = ({ cookies, locals, url }) => {
 		totpEnabled: !!user.totp_secret,
 		recoveryLeft: user.totp_secret ? remainingRecoveryCodes(user.id) : 0,
 		usedRecovery: url.searchParams.has('wiederherstellung'),
-		passkeys: listPasskeys(user.id)
+		passkeys: listPasskeys(user.id),
+		backups: (await listBackups()).slice(0, 8),
+		backupDir: BACKUP_DIR
 	};
 };
 
@@ -41,6 +44,16 @@ export const actions: Actions = {
 		if (!isSkin(skin)) return fail(400, { message: 'Unbekanntes Design.' });
 		setSkin(cookies, locals.user!.id, skin);
 		return { saved: true };
+	},
+
+	sichern: async () => {
+		try {
+			const b = await createBackup('manuell');
+			return { section: 'sicherung', backup: b.name };
+		} catch (e) {
+			console.error('[sicherung] fehlgeschlagen:', e);
+			return fail(500, { section: 'sicherung', message: 'Sicherung fehlgeschlagen. Details stehen im Container-Log.' });
+		}
 	},
 
 	karte: async ({ request, locals }) => {

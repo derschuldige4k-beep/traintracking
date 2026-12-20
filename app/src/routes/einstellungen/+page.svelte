@@ -37,6 +37,7 @@
 	let theme = $state(data.theme);
 	let themeForm: HTMLFormElement;
 	let showDisable = $state(false);
+	let backingUp = $state(false);
 	let showRegenerate = $state(false);
 
 	// Vorschau sofort umschalten, gespeichert wird per Formular.
@@ -119,6 +120,35 @@
 			</div>
 			<a class="btn" href="/einstellungen/import">Öffnen</a>
 		</div>
+	</div>
+</section>
+
+<section>
+	<h2 class="section-title">Datensicherung</h2>
+	<div class="card block">
+		<div class="row">
+			<div>
+				<div class="value">{data.backups[0] ? `Letzte Sicherung: ${new Date(data.backups[0].createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' })}` : 'Noch keine Sicherung'}</div>
+				<div class="status">Täglich ab 3:30 Uhr automatisch, zusätzlich vor jedem Import. Ordner im Container: <code>{data.backupDir}</code></div>
+			</div>
+			<form method="POST" action="?/sichern" use:enhance={() => { backingUp = true; return async ({ update }) => { await update(); backingUp = false; }; }}>
+				<button class="btn" type="submit" disabled={backingUp}>{backingUp ? 'Sichere …' : 'Jetzt sichern'}</button>
+			</form>
+		</div>
+		{#if errorFor('sicherung')}<div class="infobar error" role="alert"><span class="dot">!</span><span>{errorFor('sicherung')}</span></div>{/if}
+		{#if form && 'backup' in form && form.backup}<div class="infobar" role="status"><span class="dot" aria-hidden="true">✓</span><span>Gesichert: {form.backup}</span></div>{/if}
+		{#if data.backups.length}
+			<ul class="backups">
+				{#each data.backups as b (b.name)}
+					<li>
+						<span>{new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' })}</span>
+						<span class="kind">{b.kind === 'taeglich' ? 'täglich' : b.kind === 'manuell' ? 'manuell' : 'vor Import'}</span>
+						<span class="size">{(b.size / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<p class="hint-small">Die Sicherungen liegen nur auf dem Server und enthalten auch deine Zugangsdaten (verschlüsselt). Kopiere den Ordner regelmäßig auf ein anderes Gerät – eine Sicherung auf derselben Platte hilft nicht bei einem Plattendefekt.</p>
 	</div>
 </section>
 
@@ -212,6 +242,35 @@
 		font-weight: 600;
 		color: var(--fg2);
 		margin: 14px 0 8px;
+	}
+	.backups {
+		list-style: none;
+		margin: 10px 0 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+	}
+	.backups li {
+		display: flex;
+		gap: 10px;
+	}
+	.backups .kind {
+		flex: 1;
+		color: var(--fg2);
+	}
+	.backups .size {
+		color: var(--fg2);
+	}
+	.hint-small {
+		margin: 10px 0 0;
+		font-size: 12px;
+		color: var(--fg2);
+	}
+	code {
+		font-size: 12px;
 	}
 	.sub-title.first {
 		margin-top: 0;

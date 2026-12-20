@@ -5,6 +5,7 @@ import { stringify } from 'devalue';
 import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
 import { autoCheckoutDue } from '#lib/server/checkins.ts';
 import { purgeTiles } from '#lib/server/tiles.ts';
+import { dailyBackupIfDue } from '#lib/server/backup.ts';
 import { getSkin, getTheme } from '#lib/server/settings.ts';
 
 // Seiten, die ohne Anmeldung erreichbar sind (inkl. Unterseiten wie /login/zwei-faktor).
@@ -19,6 +20,10 @@ if (!building) {
 	const runAuto = () => void autoCheckoutDue().catch((e) => console.error('[checkin]', e));
 	runAuto();
 	setInterval(runAuto, 5 * 60 * 1000).unref();
+	// Tägliche Datensicherung (ab 3:30 Uhr, alle 15 Minuten geprüft; beim Start nachholen).
+	const runBackup = () => void dailyBackupIfDue().catch((e) => console.error('[sicherung] fehlgeschlagen:', e));
+	setTimeout(runBackup, 20_000).unref();
+	setInterval(runBackup, 15 * 60 * 1000).unref();
 	// Alte Kartenkacheln täglich aufräumen.
 	setInterval(() => void purgeTiles().catch((e) => console.error('[karte]', e)), 24 * 60 * 60 * 1000).unref();
 }
