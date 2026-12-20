@@ -6,6 +6,8 @@ import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
 import { autoCheckoutDue } from '#lib/server/checkins.ts';
 import { purgeTiles } from '#lib/server/tiles.ts';
 import { dailyBackupIfDue } from '#lib/server/backup.ts';
+import { notifyTick } from '#lib/server/notify.ts';
+import { purgeNotifyLog } from '#lib/server/push.ts';
 import { getSkin, getTheme } from '#lib/server/settings.ts';
 
 // Seiten, die ohne Anmeldung erreichbar sind (inkl. Unterseiten wie /login/zwei-faktor).
@@ -24,6 +26,11 @@ if (!building) {
 	const runBackup = () => void dailyBackupIfDue().catch((e) => console.error('[sicherung] fehlgeschlagen:', e));
 	setTimeout(runBackup, 20_000).unref();
 	setInterval(runBackup, 15 * 60 * 1000).unref();
+	// Benachrichtigungen jede Minute prüfen (nur für Benutzer mit eingerichtetem Gerät)
+	const runNotify = () => void notifyTick().catch((e) => console.error('[benachrichtigung]', e));
+	setTimeout(runNotify, 30 * 1000).unref();
+	setInterval(runNotify, 60 * 1000).unref();
+	setInterval(purgeNotifyLog, 24 * 60 * 60 * 1000).unref();
 	// Alte Kartenkacheln täglich aufräumen.
 	setInterval(() => void purgeTiles().catch((e) => console.error('[karte]', e)), 24 * 60 * 60 * 1000).unref();
 }

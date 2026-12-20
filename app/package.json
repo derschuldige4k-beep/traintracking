@@ -1,6 +1,6 @@
 {
   "name": "traintracking",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -19,7 +19,8 @@
     "devalue": "5.9.4",
     "leaflet": "1.9.4",
     "pdfjs-dist": "6.5.438",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "6.0.7",

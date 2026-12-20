@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NotifySettings from '#lib/components/NotifySettings.svelte';
 	import { enhance } from '$app/forms';
 	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
 	import PasskeyManager from '#lib/components/PasskeyManager.svelte';
@@ -138,6 +139,11 @@
 			</span>
 		</div>
 	</div>
+</section>
+
+<section>
+	<h2 class="section-title">Benachrichtigungen</h2>
+	<NotifySettings devices={data.pushDevices} prefs={data.notifyPrefs} />
 </section>
 
 <section>

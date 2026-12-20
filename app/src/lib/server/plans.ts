@@ -129,7 +129,7 @@ async function station(name: string) {
 }
 
 export type PlanTarget =
-	| { kind: 'fahrt'; tripId: string; stopId: string; scheduled: string; ziel: { lat: number; lon: number } | null }
+	| { kind: 'fahrt'; tripId: string; stopId: string; scheduled: string; ziel: { lat: number; lon: number } | null; actual?: string; delayMin?: number | null; track?: string | null; cancelled?: boolean }
 	| { kind: 'abfahrten'; stop: { id: string; name: string; lat: number; lon: number }; at: string; message: string }
 	| { kind: 'fehler'; message: string };
 
@@ -153,7 +153,7 @@ export async function resolvePlan(p: Plan): Promise<PlanTarget> {
 			};
 		}
 		const to = await station(p.to_name).catch(() => null);
-		return { kind: 'fahrt', tripId: match.tripId, stopId: match.stopId, scheduled: match.scheduled, ziel: to ? { lat: to.lat, lon: to.lon } : null };
+		return { kind: 'fahrt', tripId: match.tripId, stopId: match.stopId, scheduled: match.scheduled, ziel: to ? { lat: to.lat, lon: to.lon } : null, actual: match.actual, delayMin: match.delayMin, track: match.track, cancelled: match.cancelled };
 	} catch (e) {
 		if (e instanceof TransitousError) return { kind: 'fehler', message: e.message };
 		throw e;

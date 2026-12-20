@@ -14,6 +14,9 @@ import { deletePasskey, listPasskeys, renamePasskey } from '#lib/server/passkeys
 import { getMapStyle, getSkin, getTheme, isMapStyle, isSkin, isTheme, setMapStyle, setSkin, setTheme } from '#lib/server/settings.ts';
 import { checkSecondFactor } from '#lib/server/twofactor.ts';
 
+import { DEFAULT_PREFS, getPrefs, listSubscriptions, setPrefs } from '#lib/server/push.ts';
+import { getDb } from '#lib/server/db.ts';
+
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = findUserById(locals.user!.id)!;
 	return {
@@ -25,11 +28,26 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		usedRecovery: url.searchParams.has('wiederherstellung'),
 		passkeys: listPasskeys(user.id),
 		backups: (await listBackups()).slice(0, 8),
-		backupDir: BACKUP_DIR
+		backupDir: BACKUP_DIR,
+		notifyPrefs: getPrefs(user.id),
+		pushDevices: listSubscriptions(user.id)
 	};
 };
 
 export const actions: Actions = {
+	benachrichtigungen: async ({ request, locals }) => {
+		const f = await request.formData();
+		const p = Object.fromEntries(Object.keys(DEFAULT_PREFS).map((k) => [k, f.get(k) === 'on'])) as typeof DEFAULT_PREFS;
+		setPrefs(locals.user!.id, p);
+		return { saved: true };
+	},
+
+	geraetEntfernen: async ({ request, locals }) => {
+		const id = Number((await request.formData()).get('id'));
+		if (Number.isSafeInteger(id)) getDb().prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND id = ?').run(locals.user!.id, id);
+		return { saved: true };
+	},
+
 	theme: async ({ request, cookies, locals }) => {
 		const form = await request.formData();
 		const theme = form.get('theme');

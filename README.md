@@ -115,6 +115,21 @@ Bahnfahrten mit 60 Minuten oder mehr Verspätung bei Ankunft erscheinen unter **
 - **Sammlung** (Fahrten → Statistik → Sammlung): Karte aller besuchten Bahnhöfe, Zähler für Bahnhöfe, Bundesländer, Staaten und Linien sowie Abzeichen. Beim Einchecken an einem neuen Bahnhof gibt es einen Hinweis.
 - Bundesland und Staat ermittelt die App offline: bei deutschen Haltestellen-Kennungen über den Gemeindeschlüssel, sonst über die Grenzen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei). Es werden dafür keine Daten verschickt.
 
+## Als App installieren und Benachrichtigungen
+
+TrainTracking lässt sich über das Browser-Menü als App installieren (Chrome: ⋮ → „App installieren“). Unter **Einstellungen → Benachrichtigungen** richtest du das Gerät ein und wählst, worüber du informiert werden willst:
+
+- Abfahrt geplanter Fahrten (10 Minuten vorher, mit Gleis und Verspätung)
+- Gleiswechsel bei Ein- und Ausstieg der laufenden Fahrt
+- Ankunft in 5 Minuten, mit Link zu den Anschlüssen
+- Entschädigung möglich und Erinnerung eine Woche vor Ablauf der Frist
+
+Die Nachrichten gehen Ende-zu-Ende-verschlüsselt über den Push-Dienst des Browsers (bei Chrome: Google). Der Server braucht dafür ausgehenden Internetzugang, aber keinen eingehenden. Die Schlüssel dafür erzeugt die App selbst und speichert sie in der Datenbank.
+
+## Deutschlandticket-Rechner
+
+Unter **Fahrten → Statistik → Lohnt sich mein Deutschlandticket?** vergleicht die App pro Monat die Einzelpreise deiner Nahverkehrsfahrten mit dem Ticketpreis. Preise kommen aus dem Entschädigungs-Helfer, aus selbst eingetragenen Streckenpreisen oder aus einer groben Schätzung nach Entfernung (einstellbar). Fernverkehr zählt nicht mit.
+
 ## Lizenz
 
 GNU Affero General Public License v3.0 – siehe `LICENSE`.

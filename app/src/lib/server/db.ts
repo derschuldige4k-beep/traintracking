@@ -188,6 +188,10 @@ const migrations: string[] = [
 		created_at  INTEGER NOT NULL,
 		last_ok     INTEGER
 	);
+	CREATE TABLE app_kv (
+		key    TEXT PRIMARY KEY,
+		value  TEXT NOT NULL
+	);
 	CREATE TABLE notify_log (
 		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 		key      TEXT NOT NULL,
