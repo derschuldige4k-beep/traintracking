@@ -89,6 +89,7 @@ Bahnfahrten mit 60 Minuten oder mehr Verspätung bei Ankunft erscheinen unter **
 ## Anschlüsse und Sammlung
 
 - **Anschlüsse:** In „Unterwegs“ erscheinen ab 30 Minuten vor der Ankunft die Abfahrten am Ausstieg mit Gleis und Umstiegszeit. Ein Tipp beendet die laufende Fahrt und checkt dich in den Anschluss ein.
+- **Kalender** (Fahrten → Statistik): Jahresraster wie bei GitHub, jeder Tag nach Anzahl der Fahrten eingefärbt; ein Tipp zeigt die Fahrten des Tages.
 - **Sammlung** (Fahrten → Statistik → Sammlung): Karte aller besuchten Bahnhöfe, Zähler für Bahnhöfe, Bundesländer, Staaten und Linien sowie Abzeichen. Beim Einchecken an einem neuen Bahnhof gibt es einen Hinweis.
 - Bundesland und Staat ermittelt die App offline: bei deutschen Haltestellen-Kennungen über den Gemeindeschlüssel, sonst über die Grenzen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei). Es werden dafür keine Daten verschickt.
 

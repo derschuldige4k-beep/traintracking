@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import LineBadge from '#lib/components/LineBadge.svelte';
+	import YearCalendar from '#lib/components/YearCalendar.svelte';
 	import { enhance } from '$app/forms';
 	import { CATEGORIES, dayLabel, delayMin, duration, hm, km, monthLabel } from '#lib/lines.ts';
 
@@ -193,6 +194,14 @@
 		</div>
 	</div>
 	<p class="note">Pünktlich heißt wie bei der DB: weniger als 6 Minuten zu spät. Gezählt werden nur Fahrten mit Echtzeitdaten.</p>
+
+	{#if data.year !== null}
+		<YearCalendar trips={data.trips} year={data.year} />
+	{:else}
+		{#each data.years as y (y)}
+			<YearCalendar trips={data.trips.filter((t) => t.depScheduled.slice(0, 4) === String(y) || t.depScheduled.slice(0, 4) === String(y - 1))} year={y} />
+		{/each}
+	{/if}
 
 	{#if data.year !== null}
 		<section class="card chart">
