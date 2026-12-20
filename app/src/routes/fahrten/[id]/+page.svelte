@@ -83,6 +83,16 @@
 	</div>
 </section>
 
+{#if data.claim && data.claim.status !== 'ignoriert'}
+	<a class="infobar claim" href="/fahrten/entschaedigung#t{data.claim.id}">
+		<span class="dot" aria-hidden="true">€</span>
+		<div>
+			<strong>{data.claim.status === 'offen' ? 'Entschädigung möglich' : data.claim.status === 'eingereicht' ? 'Entschädigung eingereicht' : 'Entschädigung erledigt'}</strong>
+			<small>+{data.claim.delay} Min. bei Ankunft · Frist bis {new Date(data.claim.deadline).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })} · Angaben ansehen ›</small>
+		</div>
+	</a>
+{/if}
+
 {#if mapLines.length}
 	<RouteMap lines={mapLines} markers={mapMarkers} height={220} fitKey={String(t.id)} />
 {/if}
@@ -203,6 +213,10 @@
 	.saved {
 		font-size: 13px;
 		color: var(--success);
+	}
+	.claim {
+		color: inherit;
+		text-decoration: none;
 	}
 	.edit {
 		flex: none;

@@ -160,6 +160,12 @@ const migrations: string[] = [
 		UNIQUE (user_id, ref)
 	);
 	CREATE INDEX planned_user_dep ON planned (user_id, dep_scheduled);
+	`,
+	// 9: Fahrgastrechte je Fahrt: Status, Ticketart, Preis (Cent)
+	`
+	ALTER TABLE checkins ADD COLUMN claim_status TEXT;
+	ALTER TABLE checkins ADD COLUMN claim_ticket TEXT;
+	ALTER TABLE checkins ADD COLUMN claim_price_cents INTEGER;
 	`
 ];
 

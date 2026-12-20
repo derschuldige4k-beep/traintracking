@@ -3,6 +3,7 @@ import { listFavorites, markFavorites } from '#lib/server/favorites.ts';
 import { activeCheckin, autoCheckoutDue, lastFinished } from '#lib/server/checkins.ts';
 import { recentStations } from '#lib/server/suggestions.ts';
 import { plansSoon } from '#lib/server/plans.ts';
+import { openClaims } from '#lib/server/claims.ts';
 import { wrappedSeasonYear } from '#lib/server/wrapped.ts';
 import { listTrips } from '#lib/server/trips.ts';
 
@@ -29,6 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		greeting,
 		favorites: listFavorites(userId),
 		plans: a ? [] : plansSoon(userId),
+		claims: openClaims(userId),
 		wrapped: (() => {
 			const y = wrappedSeasonYear();
 			return y && listTrips(userId, y).length >= 10 ? y : null;

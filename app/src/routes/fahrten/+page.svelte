@@ -71,6 +71,9 @@
 		<a role="tab" href={link({ ansicht: 'statistik' })} aria-selected={data.view === 'statistik'} class:active={data.view === 'statistik'} data-sveltekit-replacestate>Statistik<i></i></a>
 		<a role="tab" href={link({ ansicht: 'geplant' })} aria-selected={data.view === 'geplant'} class:active={data.view === 'geplant'} data-sveltekit-replacestate>Geplant<i></i></a>
 	</div>
+	{#if data.claims > 0}
+		<a class="claimlink" href="/fahrten/entschaedigung">€ {data.claims} {data.claims === 1 ? 'Fahrt' : 'Fahrten'}: Entschädigung möglich ›</a>
+	{/if}
 	{#if data.years.length && data.view !== 'geplant'}
 		<nav class="years" aria-label="Jahr">
 			{#each data.years as y (y)}
@@ -258,6 +261,12 @@
 	.wrapped-link span {
 		font-size: 13px;
 		opacity: 0.9;
+	}
+	.claimlink {
+		align-self: flex-start;
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
 	}
 	.import {
 		align-self: flex-start;

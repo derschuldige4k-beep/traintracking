@@ -120,6 +120,23 @@
 			</div>
 			<a class="btn" href="/einstellungen/import">Öffnen</a>
 		</div>
+		<div class="row sep">
+			<div>
+				<div class="value">Aus TrainTracking-Export importieren</div>
+				<div class="status">Fahrten, Favoriten und Pläne aus einer JSON-Datei dieser App</div>
+			</div>
+			<a class="btn" href="/einstellungen/import#eigen">Öffnen</a>
+		</div>
+		<div class="row sep">
+			<div>
+				<div class="value">Exportieren</div>
+				<div class="status">CSV für Excel/LibreOffice, JSON zum Wiederherstellen in TrainTracking. Ohne Passwort und Zugangsdaten.</div>
+			</div>
+			<span class="exp">
+				<a class="btn" href="/einstellungen/export?format=csv" download data-sveltekit-reload>CSV</a>
+				<a class="btn" href="/einstellungen/export?format=json" download data-sveltekit-reload>JSON</a>
+			</span>
+		</div>
 	</div>
 </section>
 
@@ -242,6 +259,20 @@
 		font-weight: 600;
 		color: var(--fg2);
 		margin: 14px 0 8px;
+	}
+	.row.sep {
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px solid var(--stroke);
+	}
+	.exp {
+		display: flex;
+		gap: 6px;
+		flex: none;
+	}
+	.exp .btn {
+		text-decoration: none;
+		padding: 0 12px;
 	}
 	.backups {
 		list-style: none;

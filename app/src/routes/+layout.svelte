@@ -4,6 +4,11 @@
 	import NavBar from '#lib/components/NavBar.svelte';
 
 	let { data, children } = $props();
+
+	$effect(() => {
+		document.documentElement.dataset.theme = data.theme;
+		document.documentElement.dataset.skin = data.skin;
+	});
 </script>
 
 <div class="shell" class:with-nav={!!data.user}>

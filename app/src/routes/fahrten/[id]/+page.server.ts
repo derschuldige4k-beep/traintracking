@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { berlinYear, deleteTrip, getTrip, updateTripNote } from '#lib/server/trips.ts';
 import { backfillGeometry } from '#lib/server/checkins.ts';
+import { listClaims } from '#lib/server/claims.ts';
 
 const idOf = (v: string) => {
 	const n = Number(v);
@@ -17,7 +18,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 		await backfillGeometry(locals.user!.id, 1, trip.id).catch(() => 0);
 		trip = getTrip(locals.user!.id, trip.id)!;
 	}
-	return { trip, saved: url.searchParams.has('gespeichert') };
+	const claim = listClaims(locals.user!.id).find((c) => c.id === trip!.id) ?? null;
+	return { trip, claim, saved: url.searchParams.has('gespeichert') };
 };
 
 export const actions: Actions = {

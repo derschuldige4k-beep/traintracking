@@ -187,6 +187,16 @@
 	</div>
 {/if}
 
+{#if data.claims.count > 0}
+	<a class="infobar claimnote" href="/fahrten/entschaedigung">
+		<span class="dot" aria-hidden="true">€</span>
+		<div>
+			<strong>{data.claims.count} {data.claims.count === 1 ? 'Fahrt' : 'Fahrten'}: Entschädigung möglich</strong>
+			{#if data.claims.nextDeadline}<small>Nächste Frist: {new Date(data.claims.nextDeadline).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}</small>{/if}
+		</div>
+	</a>
+{/if}
+
 {#if data.wrapped}
 	<a class="card wrapped" href="/rueckblick/{data.wrapped}">
 		<span class="w-kicker">Jahresrückblick</span>
@@ -341,6 +351,10 @@
 		flex-direction: column;
 		gap: 4px;
 		padding: 10px 14px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.claimnote {
 		color: inherit;
 		text-decoration: none;
 	}

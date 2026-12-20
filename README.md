@@ -74,6 +74,18 @@ sudo chown 1000:1000 data/traintracking.db
 docker compose start traintracking
 ```
 
+## Export und Import
+
+Unter **Einstellungen → Daten** lassen sich alle Fahrten als **CSV** (für Excel/LibreOffice, Semikolon-getrennt) oder als **JSON** herunterladen. Das JSON enthält zusätzlich Streckenverläufe, Favoriten, geplante Fahrten und den Stand der Entschädigungen – aber keine Zugangsdaten (Passwort, TOTP, Passkeys).
+
+Ein JSON-Export lässt sich unter **Einstellungen → Import → Aus TrainTracking-Export** wieder einlesen, z. B. in eine neue Installation. Vorher legt die App automatisch eine Sicherung an; bereits vorhandene Fahrten werden übersprungen.
+
+Die Exportdateien enthalten deine Reisedaten. Bewahre sie entsprechend auf und lade sie nirgends öffentlich hoch.
+
+## Fahrgastrechte
+
+Bahnfahrten mit 60 Minuten oder mehr Verspätung bei Ankunft erscheinen unter **Fahrten → Entschädigung möglich**. Die App schätzt den Betrag (25 % bzw. 50 % des Fahrpreises oder die Pauschale für Zeitkarten), erinnert an die Frist von 3 Monaten und bereitet die Angaben zum Abschreiben vor. Den Antrag stellst du selbst bei der DB. Die Schätzung ist unverbindlich: Maßgeblich ist die Verspätung am Ziel deiner Fahrkarte.
+
 ## Lizenz
 
 GNU Affero General Public License v3.0 – siehe `LICENSE`.

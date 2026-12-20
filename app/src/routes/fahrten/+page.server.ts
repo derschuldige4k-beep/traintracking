@@ -1,5 +1,6 @@
 import type { Actions, PageServerLoad } from './$types';
 import { deletePlan, listPlans } from '#lib/server/plans.ts';
+import { openClaims } from '#lib/server/claims.ts';
 import { berlinYear, computeStats, listTrips, tripYears } from '#lib/server/trips.ts';
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -15,6 +16,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		view: (['statistik', 'geplant'] as const).find((v) => v === url.searchParams.get('ansicht')) ?? ('liste' as const),
 		plans: url.searchParams.get('ansicht') === 'geplant' ? listPlans(userId) : [],
 		planResult: url.searchParams.get('importiert'),
+		claims: openClaims(userId).count,
 		deleted: url.searchParams.has('geloescht'),
 		trips: trips.map((t) => ({
 			id: t.id,
