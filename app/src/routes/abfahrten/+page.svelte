@@ -62,6 +62,7 @@
 		toNow();
 	}
 	const trackLabel = (d: { track: string | null; category: string }) => trackText(d.track, d.category);
+	const planSuffix = $derived(/^\d+$/.test(page.url.searchParams.get('plan') ?? '') ? `&plan=${page.url.searchParams.get('plan')}` : '');
 
 	// svelte-ignore state_referenced_locally
 	let favorite = $state(data.stop.favorite);
@@ -168,7 +169,7 @@
 				{#if d.cancelled}
 					<div class="row">{@render inner()}</div>
 				{:else}
-					<a class="row" href={tripUrl(d)}>{@render inner()}</a>
+					<a class="row" href={tripUrl(d) + planSuffix}>{@render inner()}</a>
 				{/if}
 			</li>
 		{/each}

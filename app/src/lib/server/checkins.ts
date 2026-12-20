@@ -208,7 +208,12 @@ export function checkOut(userId: number, auto = false): CheckinRow {
 
 /** Check-in rückgängig: die aktive Fahrt wird komplett verworfen (nicht gespeichert). */
 export function undoCheckin(userId: number): boolean {
-	return getDb().prepare(`DELETE FROM checkins WHERE user_id = ? AND status = 'aktiv'`).run(userId).changes > 0;
+	const db = getDb();
+	const c = activeCheckin(userId);
+	if (!c) return false;
+	// Eine daraus entstandene geplante Fahrt wieder öffnen
+	db.prepare(`UPDATE planned SET status = 'offen', checkin_id = NULL WHERE user_id = ? AND checkin_id = ?`).run(userId, c.id);
+	return db.prepare(`DELETE FROM checkins WHERE id = ?`).run(c.id).changes > 0;
 }
 
 export function setNote(userId: number, note: string): void {

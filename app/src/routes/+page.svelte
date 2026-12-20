@@ -207,6 +207,24 @@
 		{/if}
 	</section>
 {:else}
+	{#if data.plans.length > 0}
+		<section>
+			<h2 class="section-title">Geplant</h2>
+			<div class="suggs">
+				{#each data.plans as p (p.id)}
+					<a class="card sugg planned" href="/geplant/{p.id}">
+						<span class="sugg-top">
+							<LineBadge line={p.line} category={p.category} />
+							<span class="sugg-route">{p.from_name} → {p.to_name}</span>
+						</span>
+						<span class="sugg-sub">ab <strong>{hm(p.dep_scheduled)}</strong>{p.dep_track ? ` · Gl. ${p.dep_track}` : ''} · an {hm(p.arr_scheduled)}</span>
+						<span class="sugg-why">{[p.label, p.reservation].filter(Boolean).join(' · ') || 'Aus deinem Ticket'} · {Date.parse(p.arr_scheduled) < Date.now() ? 'antippen zum Nachtragen' : 'antippen zum Einchecken'}</span>
+					</a>
+				{/each}
+			</div>
+		</section>
+	{/if}
+
 	{#if !data.active && (suggState === 'loading' || suggestions.length > 0)}
 		<section aria-live="polite">
 			<h2 class="section-title">Vorschläge</h2>
@@ -317,6 +335,9 @@
 		padding: 10px 14px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.planned {
+		border-left: 3px solid var(--accent);
 	}
 	a.sugg:hover {
 		background: var(--subtle);

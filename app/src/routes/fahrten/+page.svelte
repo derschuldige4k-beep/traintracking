@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import LineBadge from '#lib/components/LineBadge.svelte';
+	import { enhance } from '$app/forms';
 	import { CATEGORIES, dayLabel, delayMin, duration, hm, km, monthLabel } from '#lib/lines.ts';
 
 	let { data } = $props();
@@ -39,6 +40,18 @@
 	const hours = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
 	const pct = $derived(s.withRealtime ? Math.round((s.punctual / s.withRealtime) * 100) : null);
 	let hoverMonth = $state<number | null>(null);
+
+	// Geplante Fahrten nach Tag und Reiseabschnitt (Hinfahrt/Rückfahrt) gruppieren
+	const planGroups = $derived.by(() => {
+		const out: { key: string; title: string; plans: typeof data.plans }[] = [];
+		for (const p of data.plans) {
+			const key = `${dayLabel(p.dep_scheduled)}|${p.label}`;
+			let g = out.at(-1);
+			if (!g || g.key !== key) out.push((g = { key, title: [dayLabel(p.dep_scheduled), p.label].filter(Boolean).join(' · '), plans: [] }));
+			g.plans.push(p);
+		}
+		return out;
+	});
 </script>
 
 <svelte:head><title>Fahrten – TrainTracking</title></svelte:head>
@@ -56,8 +69,9 @@
 	<div class="tabs" role="tablist" aria-label="Ansicht">
 		<a role="tab" href={link({ ansicht: null })} aria-selected={data.view === 'liste'} class:active={data.view === 'liste'} data-sveltekit-replacestate>Liste<i></i></a>
 		<a role="tab" href={link({ ansicht: 'statistik' })} aria-selected={data.view === 'statistik'} class:active={data.view === 'statistik'} data-sveltekit-replacestate>Statistik<i></i></a>
+		<a role="tab" href={link({ ansicht: 'geplant' })} aria-selected={data.view === 'geplant'} class:active={data.view === 'geplant'} data-sveltekit-replacestate>Geplant<i></i></a>
 	</div>
-	{#if data.years.length}
+	{#if data.years.length && data.view !== 'geplant'}
 		<nav class="years" aria-label="Jahr">
 			{#each data.years as y (y)}
 				<a href={link({ jahr: String(y) })} class:active={data.year === y} data-sveltekit-replacestate>{y}</a>
@@ -69,7 +83,52 @@
 	{/if}
 </div>
 
-{#if data.trips.length === 0}
+{#if data.view === 'geplant'}
+	{#if data.planResult}
+		<div class="infobar" role="status"><span class="dot" aria-hidden="true">✓</span><span>{data.planResult}</span></div>
+	{/if}
+	<a class="btn import" href="/fahrten/geplant/import">Ticket importieren (PDF)</a>
+	{#if data.plans.length === 0}
+		<div class="card empty">
+			<strong>Keine geplanten Fahrten</strong>
+			<span>Importiere ein DB-Online-Ticket. Am Reisetag erscheint die Fahrt auf der Startseite und lässt sich mit einem Tipp einchecken.</span>
+		</div>
+	{:else}
+		{#each planGroups as g (g.key)}
+			<section>
+				<h2 class="month">{g.title}</h2>
+				<ul class="card list">
+					{#each g.plans as p (p.id)}
+						{@const past = Date.parse(p.arr_scheduled) < Date.now()}
+						<li class="plan">
+							<a href={p.status === 'erledigt' && p.checkin_id ? `/fahrten/${p.checkin_id}` : `/geplant/${p.id}`}>
+								<span class="date">
+									<span>{hm(p.dep_scheduled)}</span>
+									<small>an {hm(p.arr_scheduled)}</small>
+								</span>
+								<LineBadge line={p.line} category={p.category} />
+								<span class="route">
+									<span class="stations">{p.from_name} → {p.to_name}</span>
+									<small>
+										{#if p.status === 'erledigt'}<span class="done">✓ gefahren</span>{:else if past}<span class="late">Nicht eingecheckt · antippen zum Nachtragen</span>{:else}{[p.dep_track ? `Gl. ${p.dep_track}` : '', p.reservation].filter(Boolean).join(' · ') || 'antippen zum Einchecken'}{/if}
+									</small>
+								</span>
+							</a>
+							{#if p.status !== 'erledigt'}
+								<form method="POST" action="?ansicht=geplant&/planLoeschen" use:enhance>
+									<input type="hidden" name="id" value={p.id} />
+									<button class="del" type="submit" aria-label="Geplante Fahrt löschen" onclick={(e) => { if (!confirm('Geplante Fahrt löschen?')) e.preventDefault(); }}>
+										<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+									</button>
+								</form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
+	{/if}
+{:else if data.trips.length === 0}
 	<div class="card empty">
 		<strong>Noch keine Fahrten{data.year ? ` in ${data.year}` : ''}</strong>
 		<span>Checke auf der Startseite in eine Verbindung ein. Nach dem Auschecken erscheint die Fahrt hier.</span>
@@ -180,6 +239,44 @@
 {/if}
 
 <style>
+	.import {
+		align-self: flex-start;
+		text-decoration: none;
+	}
+	.plan {
+		display: flex;
+		align-items: center;
+	}
+	.plan > a {
+		flex: 1;
+		min-width: 0;
+	}
+	.plan form {
+		display: flex;
+	}
+	.del {
+		width: 40px;
+		height: 40px;
+		border: 0;
+		background: none;
+		color: var(--fg2);
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.del:hover {
+		background: var(--subtle);
+		color: var(--critical);
+	}
+	.done {
+		color: var(--success);
+	}
+	.plan .stations {
+		white-space: normal;
+		overflow-wrap: break-word;
+	}
 	.titlebar {
 		display: flex;
 		align-items: center;

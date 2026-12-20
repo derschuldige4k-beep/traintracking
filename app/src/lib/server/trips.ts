@@ -41,6 +41,7 @@ export function updateTripNote(userId: number, id: number, note: string): boolea
 
 /** Löscht eine gespeicherte Fahrt endgültig. */
 export function deleteTrip(userId: number, id: number): boolean {
+	getDb().prepare(`UPDATE planned SET status = 'offen', checkin_id = NULL WHERE user_id = ? AND checkin_id = ?`).run(userId, id);
 	return getDb().prepare(`DELETE FROM checkins WHERE user_id = ? AND id = ? AND status = 'fertig'`).run(userId, id).changes > 0;
 }
 

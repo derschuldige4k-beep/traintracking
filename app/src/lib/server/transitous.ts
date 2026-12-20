@@ -8,7 +8,7 @@ import { decodePolyline, type LatLon } from '../polyline.ts';
   Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
 */
 
-const USER_AGENT = 'TrainTracking/0.9 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/0.10 (+https://github.com/derschuldige4k-beep/traintracking)';
 const TIMEOUT_MS = 8000;
 
 export class TransitousError extends Error {

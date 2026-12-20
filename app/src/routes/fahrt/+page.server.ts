@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { activeCheckin, addPastTrip, checkIn, CheckinError, findStop } from '#lib/server/checkins.ts';
+import { markPlanDone } from '#lib/server/plans.ts';
 import { trip, TransitousError } from '#lib/server/transitous.ts';
 import { coords, isoTime, stopId, tripId } from '#lib/server/validate.ts';
 
@@ -38,10 +39,10 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			});
 			if (best >= 0) zielKey = JSON.stringify([t.stops[best].stopId, t.stops[best].arrScheduled]);
 		}
-		return { query: p, trip: t, boardIdx, zielKey, active: activeInfo, error: boardIdx < 0 ? 'Der Einstiegshalt wurde in dieser Fahrt nicht gefunden.' : null };
+		return { query: p, plan: url.searchParams.get('plan'), trip: t, boardIdx, zielKey, active: activeInfo, error: boardIdx < 0 ? 'Der Einstiegshalt wurde in dieser Fahrt nicht gefunden.' : null };
 	} catch (e) {
 		if (!(e instanceof TransitousError)) throw e;
-		return { query: p, trip: null, boardIdx: -1, zielKey: null, active: activeInfo, error: e.message };
+		return { query: p, plan: url.searchParams.get('plan'), trip: null, boardIdx: -1, zielKey: null, active: activeInfo, error: e.message };
 	}
 };
 
@@ -65,6 +66,8 @@ export const actions: Actions = {
 		}
 
 		let savedId: number | null = null;
+		const planNum = Number(form.get('plan'));
+		const planId = Number.isSafeInteger(planNum) && planNum > 0 ? planNum : null;
 		try {
 			const t = await trip(p.t);
 			const boardIdx = findStop(t.stops, p.s, p.time, 'dep');
@@ -74,8 +77,10 @@ export const actions: Actions = {
 			if (form.get('modus') === 'nachtragen') {
 				if (exitIdx === null) return fail(400, { message: 'Zum Nachtragen bitte den Ausstieg wählen.' });
 				savedId = addPastTrip(locals.user!.id, t, boardIdx, exitIdx);
+				if (planId) markPlanDone(locals.user!.id, planId, savedId);
 			} else {
-				checkIn(locals.user!.id, t, boardIdx, exitIdx);
+				const id = checkIn(locals.user!.id, t, boardIdx, exitIdx);
+				if (planId) markPlanDone(locals.user!.id, planId, id);
 			}
 		} catch (e) {
 			if (e instanceof CheckinError || e instanceof TransitousError) return fail(400, { message: e.message });

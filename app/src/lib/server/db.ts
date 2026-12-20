@@ -135,6 +135,31 @@ const migrations: string[] = [
 	`
 	ALTER TABLE checkins ADD COLUMN from_station_id TEXT;
 	ALTER TABLE checkins ADD COLUMN to_station_id TEXT;
+	`,
+	// 8: Geplante Fahrten (z. B. aus einem DB-Ticket). Keine Namen, Preise oder Auftragsnummern – nur ein Hash zur Duplikaterkennung.
+	`
+	CREATE TABLE planned (
+		id            INTEGER PRIMARY KEY,
+		user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		ref           TEXT NOT NULL,
+		label         TEXT NOT NULL DEFAULT '',
+		seq           INTEGER NOT NULL DEFAULT 0,
+		line          TEXT NOT NULL,
+		number        TEXT NOT NULL DEFAULT '',
+		category      TEXT NOT NULL,
+		from_name     TEXT NOT NULL,
+		to_name       TEXT NOT NULL,
+		dep_scheduled TEXT NOT NULL,
+		arr_scheduled TEXT NOT NULL,
+		dep_track     TEXT,
+		arr_track     TEXT,
+		reservation   TEXT NOT NULL DEFAULT '',
+		status        TEXT NOT NULL DEFAULT 'offen' CHECK (status IN ('offen', 'erledigt')),
+		checkin_id    INTEGER REFERENCES checkins(id) ON DELETE SET NULL,
+		created_at    INTEGER NOT NULL,
+		UNIQUE (user_id, ref)
+	);
+	CREATE INDEX planned_user_dep ON planned (user_id, dep_scheduled);
 	`
 ];
 

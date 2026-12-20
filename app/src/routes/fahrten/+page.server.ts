@@ -1,4 +1,5 @@
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
+import { deletePlan, listPlans } from '#lib/server/plans.ts';
 import { berlinYear, computeStats, listTrips, tripYears } from '#lib/server/trips.ts';
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -11,7 +12,9 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	return {
 		years,
 		year,
-		view: url.searchParams.get('ansicht') === 'statistik' ? ('statistik' as const) : ('liste' as const),
+		view: (['statistik', 'geplant'] as const).find((v) => v === url.searchParams.get('ansicht')) ?? ('liste' as const),
+		plans: url.searchParams.get('ansicht') === 'geplant' ? listPlans(userId) : [],
+		planResult: url.searchParams.get('importiert'),
 		deleted: url.searchParams.has('geloescht'),
 		trips: trips.map((t) => ({
 			id: t.id,
@@ -28,4 +31,12 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		})),
 		stats: computeStats(trips)
 	};
+};
+
+export const actions: Actions = {
+	planLoeschen: async ({ request, locals }) => {
+		const id = Number((await request.formData()).get('id'));
+		if (Number.isSafeInteger(id) && id > 0) deletePlan(locals.user!.id, id);
+		return { deleted: true };
+	}
 };

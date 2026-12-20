@@ -72,6 +72,7 @@
 		<input type="hidden" name="trip" value={data.query.t} />
 		<input type="hidden" name="stop" value={data.query.s} />
 		<input type="hidden" name="time" value={data.query.time} />
+		{#if data.plan && /^\d+$/.test(data.plan)}<input type="hidden" name="plan" value={data.plan} />{/if}
 
 		<h2 class="section-title">Einstieg</h2>
 		<div class="card stop board">
