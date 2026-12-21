@@ -1,4 +1,4 @@
-import { activeCheckin, refreshActive } from './checkins.ts';
+import { activeCheckin } from './checkins.ts';
 import { listClaims } from './claims.ts';
 import { getDb } from './db.ts';
 import { resolvePlan, type Plan } from './plans.ts';
@@ -21,7 +21,6 @@ const hm = (iso: string | number) => hmFmt.format(new Date(iso));
 const mins = (ms: number) => Math.max(1, Math.round(ms / MIN));
 const track = (t: string | null | undefined, cat: string) => (t ? (['bus', 'tram', 'ubahn'].includes(cat) ? `Steig ${t}` : `Gl. ${t}`) : '');
 
-const lastRefresh = new Map<number, number>();
 let running = false;
 
 export async function notifyTick(now = Date.now()): Promise<void> {
@@ -70,18 +69,9 @@ async function forUser(userId: number, now: number) {
 	}
 
 	// 2) Laufende Fahrt: Gleiswechsel und Ankunft
-	const a = activeCheckin(userId);
-	if (a && (prefs.gleis || prefs.ankunft)) {
-		const dep = Date.parse(a.dep_actual ?? a.dep_scheduled);
-		const arr = Date.parse(a.arr_actual ?? a.arr_scheduled ?? '');
-		// Echtzeit holen: jede Minute, wenn Abfahrt oder Ankunft in 30 Min. ansteht, sonst alle 5 Minuten
-		const soon = Math.abs(dep - now) < 30 * MIN || (Number.isFinite(arr) && arr - now < 30 * MIN);
-		if (now - (lastRefresh.get(userId) ?? 0) >= (soon ? MIN - 5000 : 5 * MIN)) {
-			lastRefresh.set(userId, now);
-			await refreshActive(userId).catch(() => null);
-		}
-		const c = activeCheckin(userId);
-		if (!c) return;
+	// (die Echtzeit hält refreshAllActive() aktuell, das läuft direkt vorher)
+	const c = activeCheckin(userId);
+	if (c && (prefs.gleis || prefs.ankunft)) {
 		const depNow = Date.parse(c.dep_actual ?? c.dep_scheduled);
 		const arrNow = Date.parse(c.arr_actual ?? c.arr_scheduled ?? '');
 		if (prefs.gleis) {

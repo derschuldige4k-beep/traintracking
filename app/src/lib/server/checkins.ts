@@ -33,6 +33,7 @@ export type CheckinRow = {
 	to_lat: number | null;
 	to_lon: number | null;
 	to_station_id: string | null;
+	rt_at: number | null;
 	arr_scheduled: string | null;
 	arr_actual: string | null;
 	arr_track: string | null;
@@ -178,11 +179,35 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 			`UPDATE checkins SET
 				dep_actual = COALESCE(?, dep_actual), dep_track = COALESCE(?, dep_track),
 				arr_actual = COALESCE(?, arr_actual), arr_track = COALESCE(?, arr_track),
-				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), updated_at = ?
+				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), updated_at = ?, rt_at = ?
 			 WHERE id = ?`
 		)
-		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null, Date.now(), c.id);
+		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null, Date.now(), Date.now(), c.id);
 	return { checkin: activeCheckin(userId)!, trip: t, boardIdx, exitIdx, error: null };
+}
+
+/**
+ * Hält alle laufenden Fahrten aktuell, auch wenn die App geschlossen ist (wird jede Minute aufgerufen).
+ * Rund um Abfahrt und Ankunft (±30 Min.) jede Minute, sonst alle 3 Minuten.
+ */
+export async function refreshAllActive(now = Date.now()): Promise<number> {
+	const rows = getDb()
+		.prepare(`SELECT user_id, dep_scheduled, dep_actual, arr_scheduled, arr_actual, rt_at FROM checkins WHERE status = 'aktiv'`)
+		.all() as { user_id: number; dep_scheduled: string; dep_actual: string | null; arr_scheduled: string | null; arr_actual: string | null; rt_at: number | null }[];
+	let n = 0;
+	for (const r of rows) {
+		const dep = Date.parse(r.dep_actual ?? r.dep_scheduled);
+		const arr = Date.parse(r.arr_actual ?? r.arr_scheduled ?? '');
+		const busy = Math.abs(dep - now) < 30 * 60_000 || (Number.isFinite(arr) && Math.abs(arr - now) < 30 * 60_000);
+		const every = busy ? 55_000 : 3 * 60_000;
+		if (r.rt_at && now - r.rt_at < every) continue;
+		try {
+			if (await refreshActive(r.user_id)) n++;
+		} catch (err) {
+			console.warn('[checkin] Echtzeit-Aktualisierung fehlgeschlagen:', (err as Error).message);
+		}
+	}
+	return n;
 }
 
 /** Ausstieg wählen oder ändern. */

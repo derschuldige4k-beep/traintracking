@@ -1,9 +1,23 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
+	import { invalidateAll } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import NavBar from '#lib/components/NavBar.svelte';
 
 	let { data, children } = $props();
+
+	// Wer die App länger als 20 Sekunden verlassen hatte, sieht beim Zurückkommen gleich frische Daten
+	// (laufende Fahrt, Verspätungen). „Unterwegs“ lädt zusätzlich selbst alle 30 Sekunden.
+	onMount(() => {
+		let hiddenAt = 0;
+		const onVis = () => {
+			if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+			else if (hiddenAt && Date.now() - hiddenAt > 20_000 && data.user && page.url.pathname !== '/unterwegs') void invalidateAll();
+		};
+		document.addEventListener('visibilitychange', onVis);
+		return () => document.removeEventListener('visibilitychange', onVis);
+	});
 
 	$effect(() => {
 		document.documentElement.dataset.theme = data.theme;

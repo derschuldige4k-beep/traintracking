@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.1 – 21.12.2026
+
+- **Echtzeit bleibt aktuell:** Der Server holt für eine laufende Fahrt selbst regelmäßig die Echtzeit, auch wenn die App geschlossen ist (rund um Abfahrt und Ankunft jede Minute, sonst alle 3 Minuten). Bisher geschah das nur, solange „Unterwegs“ offen war.
+- „Unterwegs“ lädt alle 30 Sekunden und sofort beim Zurückwechseln in die App neu; alle anderen Seiten nach mehr als 20 Sekunden Abwesenheit.
+- Anzeige „Echtzeit: vor X Min.“ mit Knopf „Aktualisieren“; ab 5 Minuten Alter farbig hervorgehoben.
+
 ## 1.0.0 – 20.12.2026
 
 Erste vollständige Version als Ersatz für travelynx.

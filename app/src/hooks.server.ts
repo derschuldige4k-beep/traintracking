@@ -3,7 +3,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { stringify } from 'devalue';
 import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
-import { autoCheckoutDue } from '#lib/server/checkins.ts';
+import { autoCheckoutDue, refreshAllActive } from '#lib/server/checkins.ts';
 import { purgeTiles } from '#lib/server/tiles.ts';
 import { dailyBackupIfDue } from '#lib/server/backup.ts';
 import { notifyTick } from '#lib/server/notify.ts';
@@ -26,8 +26,13 @@ if (!building) {
 	const runBackup = () => void dailyBackupIfDue().catch((e) => console.error('[sicherung] fehlgeschlagen:', e));
 	setTimeout(runBackup, 20_000).unref();
 	setInterval(runBackup, 15 * 60 * 1000).unref();
-	// Benachrichtigungen jede Minute prüfen (nur für Benutzer mit eingerichtetem Gerät)
-	const runNotify = () => void notifyTick().catch((e) => console.error('[benachrichtigung]', e));
+	// Jede Minute: laufende Fahrten mit Echtzeit aktualisieren (auch bei geschlossener App),
+	// danach Benachrichtigungen prüfen (nur für Benutzer mit eingerichtetem Gerät)
+	const runNotify = () =>
+		void refreshAllActive()
+			.catch((e) => console.error('[checkin]', e))
+			.then(() => notifyTick())
+			.catch((e) => console.error('[benachrichtigung]', e));
 	setTimeout(runNotify, 30 * 1000).unref();
 	setInterval(runNotify, 60 * 1000).unref();
 	setInterval(purgeNotifyLog, 24 * 60 * 60 * 1000).unref();

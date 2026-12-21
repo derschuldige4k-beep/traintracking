@@ -22,14 +22,35 @@
 	let now = $state(Date.now());
 	onMount(() => {
 		const tick = setInterval(() => (now = Date.now()), 15_000);
-		const refresh = setInterval(() => {
-			if (document.visibilityState === 'visible') invalidateAll();
-		}, 60_000);
+		// Alle 30 Sekunden neu laden (der Server holt dabei die Echtzeit) und sofort, wenn die App wieder sichtbar wird
+		const reload = () => {
+			now = Date.now();
+			if (document.visibilityState === 'visible') void refreshNow();
+		};
+		const refresh = setInterval(reload, 30_000);
+		document.addEventListener('visibilitychange', reload);
+		window.addEventListener('pageshow', reload);
 		return () => {
 			clearInterval(tick);
 			clearInterval(refresh);
+			document.removeEventListener('visibilitychange', reload);
+			window.removeEventListener('pageshow', reload);
 		};
 	});
+
+	let refreshing = $state(false);
+	async function refreshNow() {
+		if (refreshing) return;
+		refreshing = true;
+		try {
+			await invalidateAll();
+		} finally {
+			refreshing = false;
+		}
+	}
+	// Wie alt ist die Echtzeit?
+	const rtAge = $derived(c.rt_at ? Math.max(0, Math.round((now - c.rt_at) / 60000)) : null);
+	const rtLabel = $derived(rtAge === null ? 'noch nicht abgefragt' : rtAge === 0 ? 'gerade eben' : rtAge === 1 ? 'vor 1 Min.' : `vor ${rtAge} Min.`);
 
 	const dep = $derived(t(c.dep_actual ?? c.dep_scheduled));
 	const arr = $derived(t(c.arr_actual ?? c.arr_scheduled));
@@ -196,6 +217,13 @@
 			<span>Ausstieg {atStop(cat) ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
 		{/if}
 	</div>
+	<div class="rt">
+		<span class:stale={rtAge !== null && rtAge >= 5}>Echtzeit: {rtLabel}</span>
+		<button class="rtbtn" type="button" onclick={refreshNow} disabled={refreshing} aria-label="Echtzeit jetzt aktualisieren">
+			<svg class:spin={refreshing} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+			{refreshing ? 'Lädt …' : 'Aktualisieren'}
+		</button>
+	</div>
 </section>
 
 {#if data.newTo && hasExit}
@@ -336,6 +364,52 @@
 	.sub {
 		font-size: 12px;
 		color: var(--fg2);
+	}
+	.rt {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 12px;
+		color: var(--fg2);
+		border-top: 1px solid var(--stroke);
+		padding-top: 6px;
+	}
+	.rt .stale {
+		color: var(--caution);
+		font-weight: 600;
+	}
+	.rtbtn {
+		all: unset;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 8px;
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.rtbtn:focus-visible {
+		outline: 2px solid var(--accent);
+	}
+	.rtbtn:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+	.spin {
+		animation: spin 0.9s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.spin {
+			animation: none;
+		}
 	}
 	.journey {
 		padding: 14px;

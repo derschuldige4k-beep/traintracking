@@ -198,6 +198,10 @@ const migrations: string[] = [
 		sent_at  INTEGER NOT NULL,
 		PRIMARY KEY (user_id, key)
 	);
+	`,
+	// 11: Zeitpunkt der letzten Echtzeit-Abfrage einer laufenden Fahrt (für „Stand“-Anzeige und Hintergrund-Aktualisierung)
+	`
+	ALTER TABLE checkins ADD COLUMN rt_at INTEGER;
 	`
 ];
 
