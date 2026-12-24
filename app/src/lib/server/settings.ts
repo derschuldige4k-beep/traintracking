@@ -1,4 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
+import { HEX_COLOR, isLineGroup, LINE_GROUPS, type LineColors } from '../lines.ts';
 import { getDb } from './db';
 
 export const THEMES = ['hell', 'dunkel', 'system'] as const;
@@ -78,4 +79,25 @@ export function setMapStyle(userId: number, style: MapStyle) {
 			 ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`
 		)
 		.run(userId, style);
+}
+
+/** Eigene Linienfarben je Zugart (nur abweichende Farben werden gespeichert). */
+export function getLineColors(userId: number): LineColors {
+	const row = getDb().prepare("SELECT value FROM settings WHERE user_id = ? AND key = 'line_colors'").get(userId) as { value: string } | undefined;
+	if (!row) return {};
+	try {
+		const raw = JSON.parse(row.value) as Record<string, unknown>;
+		return Object.fromEntries(Object.entries(raw).filter(([k, v]) => isLineGroup(k) && typeof v === 'string' && HEX_COLOR.test(v))) as LineColors;
+	} catch {
+		return {};
+	}
+}
+
+export function setLineColors(userId: number, colors: LineColors): void {
+	const clean = Object.fromEntries(
+		LINE_GROUPS.filter((g) => colors[g.id] && HEX_COLOR.test(colors[g.id]!) && colors[g.id]!.toLowerCase() !== g.color.toLowerCase()).map((g) => [g.id, colors[g.id]!.toLowerCase()])
+	);
+	getDb()
+		.prepare(`INSERT INTO settings (user_id, key, value) VALUES (?, 'line_colors', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`)
+		.run(userId, JSON.stringify(clean));
 }

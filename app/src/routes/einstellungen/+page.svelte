@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotifySettings from '#lib/components/NotifySettings.svelte';
+	import LineColorSettings from '#lib/components/LineColorSettings.svelte';
 	import { version } from '$app/env';
 	import { enhance } from '$app/forms';
 	import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
@@ -110,6 +111,8 @@
 		</fieldset>
 		<noscript><button class="btn" type="submit">Speichern</button></noscript>
 	</form>
+
+	<LineColorSettings colors={data.lineColors} />
 </section>
 
 <section>

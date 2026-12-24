@@ -1,6 +1,7 @@
 import { listTrips, stationNamer, type Trip } from './trips.ts';
 import { lineStyle } from '../lines.ts';
 import { shortName } from './transitous.ts';
+import { getLineColors } from './settings.ts';
 
 /*
   Jahresrückblick: Kennzahlen eines Jahres mit verständlichen Vergleichen.
@@ -155,7 +156,7 @@ export function computeWrapped(userId: number, year: number): Wrapped {
 		topLines: [...lines.values()]
 			.sort((a, b) => b.count - a.count)
 			.slice(0, 3)
-			.map((l) => ({ ...l, color: lineStyle(l.line, l.category).bg })),
+			.map((l) => ({ ...l, color: lineStyle(l.line, l.category, getLineColors(userId)).bg })),
 		topStation: topStation ? { name: shortName(topStation[0]), count: topStation[1] } : null,
 		punctual: withRt ? Math.round((punctual / withRt) * 100) : null,
 		withRealtime: withRt,

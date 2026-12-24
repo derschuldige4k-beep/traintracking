@@ -7,6 +7,7 @@
 	import { toggleFavorite, tripUrl } from '#lib/stops.ts';
 	import { CATEGORIES, hm as time, trackLabel as trackText } from '#lib/lines.ts';
 	import LineBadge from '#lib/components/LineBadge.svelte';
+	import OperatorIcon from '#lib/components/OperatorIcon.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
 	import { berlinToIso, isoToBerlin } from '#lib/berlin.ts';
 
@@ -186,7 +187,7 @@
 					<LineBadge line={d.line} category={d.category} />
 					<div class="text">
 						<span class="dir" class:struck={d.cancelled}>{d.direction}</span>
-						<span class="info">{[d.number, d.agency].filter(Boolean).join(' · ')}</span>
+						<span class="info"><OperatorIcon name={d.agency} />{[d.number, d.agency].filter(Boolean).join(' · ')}</span>
 					</div>
 					{#if d.track}
 						<span class="track" class:changed={d.trackChanged} title={d.trackChanged ? 'Gleiswechsel' : undefined}>{trackLabel(d)}</span>

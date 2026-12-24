@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import OperatorIcon from '#lib/components/OperatorIcon.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
@@ -70,7 +71,7 @@
 	const shape = $derived(data.route ? decodePolyline(data.route) : []);
 	const positioner = $derived(makePositioner(shownStops, shape));
 	const pos = $derived(positioner(now));
-	const mapLines = $derived(shape.length > 1 ? [{ points: shape, color: lineStyle(c.line, cat).bg }] : []);
+	const mapLines = $derived(shape.length > 1 ? [{ points: shape, color: lineStyle(c.line, cat, data.lineColors).bg }] : []);
 	const mapMarkers = $derived<MapMarker[]>([
 		...shownStops.map((s, i) => ({
 			at: [s.lat, s.lon] as [number, number],
@@ -156,7 +157,7 @@
 	<LineBadge line={c.line} category={cat} size="large" />
 	<div class="title">
 		<h1>{c.direction || c.line}</h1>
-		<span class="sub">{[c.number, c.agency].filter(Boolean).join(' · ')}</span>
+		<span class="sub"><OperatorIcon name={c.agency} />{[c.number, c.agency].filter(Boolean).join(' · ')}</span>
 	</div>
 </div>
 

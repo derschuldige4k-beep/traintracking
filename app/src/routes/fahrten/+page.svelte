@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import YearCalendar from '#lib/components/YearCalendar.svelte';
+	import OperatorIcon from '#lib/components/OperatorIcon.svelte';
 	import { enhance } from '$app/forms';
 	import { CATEGORIES, dayLabel, delayMin, duration, hm, km, monthLabel } from '#lib/lines.ts';
 
@@ -155,7 +156,7 @@
 							<span class="route">
 								<span class="stations">{t.from} → {t.to}</span>
 								<small>
-									{[tripDuration(t), t.km ? km(t.km) : ''].filter(Boolean).join(' · ')}
+									<OperatorIcon name={t.agency} />{[tripDuration(t), t.km ? km(t.km) : ''].filter(Boolean).join(' · ')}
 									{#if d !== null && d > 0}<span class="late"> · +{d}</span>{/if}
 									{#if t.note}<span title="Mit Notiz"> · ✎</span>{/if}
 								</small>

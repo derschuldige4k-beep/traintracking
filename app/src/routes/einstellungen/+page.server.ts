@@ -17,6 +17,9 @@ import { checkSecondFactor } from '#lib/server/twofactor.ts';
 import { DEFAULT_PREFS, getPrefs, listSubscriptions, setPrefs } from '#lib/server/push.ts';
 import { getDb } from '#lib/server/db.ts';
 
+import { HEX_COLOR, LINE_GROUPS, type LineColors } from '#lib/lines.ts';
+import { setLineColors } from '#lib/server/settings.ts';
+
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = findUserById(locals.user!.id)!;
 	return {
@@ -72,6 +75,18 @@ export const actions: Actions = {
 			console.error('[sicherung] fehlgeschlagen:', e);
 			return fail(500, { section: 'sicherung', message: 'Sicherung fehlgeschlagen. Details stehen im Container-Log.' });
 		}
+	},
+
+	linienfarben: async ({ request, locals }) => {
+		const f = await request.formData();
+		const colors: LineColors = {};
+		for (const g of LINE_GROUPS) {
+			const v = String(f.get(`c_${g.id}`) ?? '');
+			if (v && !HEX_COLOR.test(v)) return fail(400, { message: 'Ungültige Farbe.' });
+			if (v) colors[g.id] = v;
+		}
+		setLineColors(locals.user!.id, colors);
+		return { saved: true };
 	},
 
 	karte: async ({ request, locals }) => {

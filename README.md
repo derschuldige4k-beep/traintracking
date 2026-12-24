@@ -25,7 +25,7 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 - Vorschläge für die nächste Fahrt anhand der eigenen Gewohnheiten
 
 **Fahrten**
-- Liste nach Monaten, Details mit Strecke auf der Karte, Notizen
+- Liste nach Monaten, Details mit Strecke auf der Karte, Notizen, kleines Icon des Betreibers
 - Fahrten bearbeiten und nachtragen
 - Übersichtskarte aller Fahrten, nach Jahr filterbar
 - Geplante Fahrten aus einem DB-Ticket (PDF); das PDF wird nur im Browser gelesen, Name, Auftragsnummer und Preis verlassen das Gerät nicht
@@ -42,7 +42,7 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
 **App und Daten**
 - Als App installierbar (PWA), Benachrichtigungen: Abfahrt geplanter Fahrten, Gleiswechsel, Ankunft in 5 Minuten, Entschädigung und Fristen
-- Designs Windows 11, Metro und Frutiger Aero, jeweils hell, dunkel oder nach System
+- Designs Windows 11, Metro und Frutiger Aero, jeweils hell, dunkel oder nach System; Linienfarben je Zugart einstellbar
 - Import der travelynx-Historie (JSON-Export), Export als CSV oder JSON, Import aus eigenem Export
 - Tägliche Datensicherung mit Aufbewahrung, zusätzlich vor jedem Import
 - Protokoll in den Einstellungen: Echtzeit-Änderungen, Check-ins, Benachrichtigungen, Sicherungen und Fehler, mit Suche und Download
@@ -66,7 +66,7 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 ### Voraussetzungen
 
 - Linux-Server mit Docker und Docker Compose
-- ausgehender Internetzugang (Transitous, Kartenkacheln, Push-Dienste); eingehend wird nichts geöffnet
+- ausgehender Internetzugang (Transitous, Kartenkacheln, Push-Dienste, Betreiber-Icons); eingehend wird nichts geöffnet
 - ein externes Docker-Netzwerk `proxy-nw` (falls noch nicht vorhanden: `docker network create proxy-nw`)
 - HTTPS unter einem festen Namen, entweder über **Tailscale** (empfohlen, siehe unten) oder über einen
   **Reverse Proxy** wie Nginx Proxy Manager. Passkeys, App-Installation und Benachrichtigungen funktionieren nur mit HTTPS.
@@ -209,6 +209,7 @@ Die Exportdateien enthalten deine Reisedaten: nirgends öffentlich hochladen.
 - **Bundesländer und Staaten** ermittelt die App offline (Gemeindeschlüssel der Haltestelle bzw. Grenzen aus
   Natural Earth). Halte direkt an einer Grenze können vereinzelt dem Nachbarn zugeordnet sein.
 - **Benachrichtigungen** laufen Ende-zu-Ende-verschlüsselt über den Push-Dienst des Browsers (bei Chrome: Google).
+- **Betreiber-Icons:** Der Server ruft dafür die Website des Verkehrsunternehmens ab (nur das Icon, einmal, dann zwischengespeichert in `data/icons`). Fehlt ein Icon, bleibt der Platz einfach leer.
 
 ## Datenquellen und Lizenzen
 

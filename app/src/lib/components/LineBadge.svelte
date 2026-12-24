@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { lineStyle } from '#lib/lines.ts';
+	import { page } from '$app/state';
+	import { lineStyle, type LineColors } from '#lib/lines.ts';
 	let { line, category, size = 'normal' }: { line: string; category: string; size?: 'normal' | 'large' } = $props();
-	const st = $derived(lineStyle(line, category));
+	const st = $derived(lineStyle(line, category, page.data.lineColors as LineColors | undefined));
 </script>
 
 <span class="badge" class:large={size === 'large'} style="background:{st.bg};color:{st.fg}">{line}</span>

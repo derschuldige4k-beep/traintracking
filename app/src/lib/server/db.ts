@@ -202,6 +202,14 @@ const migrations: string[] = [
 	// 11: Zeitpunkt der letzten Echtzeit-Abfrage einer laufenden Fahrt (für „Stand“-Anzeige und Hintergrund-Aktualisierung)
 	`
 	ALTER TABLE checkins ADD COLUMN rt_at INTEGER;
+	`,
+	// 12: Website je Betreiber (aus Transitous gelernt), für die Betreiber-Icons
+	`
+	CREATE TABLE agency_sites (
+		name     TEXT PRIMARY KEY,
+		domain   TEXT NOT NULL,
+		seen_at  INTEGER NOT NULL
+	);
 	`
 ];
 

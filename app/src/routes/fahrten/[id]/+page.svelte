@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import OperatorIcon from '#lib/components/OperatorIcon.svelte';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
 	import RouteMap, { type MapLine, type MapMarker } from '#lib/components/RouteMap.svelte';
@@ -34,7 +35,7 @@
 		t.from_lat != null && t.from_lon != null && t.to_lat != null && t.to_lon != null ? [[t.from_lat, t.from_lon], [t.to_lat, t.to_lon]] : null
 	);
 	const mapLines = $derived<MapLine[]>(
-		t.geometry ? [{ points: decodePolyline(t.geometry), color: lineStyle(t.line, t.category).bg }] : ends ? [{ points: ends, color: lineStyle(t.line, t.category).bg, dashed: true }] : []
+		t.geometry ? [{ points: decodePolyline(t.geometry), color: lineStyle(t.line, t.category, data.lineColors).bg }] : ends ? [{ points: ends, color: lineStyle(t.line, t.category).bg, dashed: true }] : []
 	);
 	const mapMarkers = $derived<MapMarker[]>(
 		ends ? [{ at: ends[0], kind: 'end', label: t.from_name }, { at: ends[1], kind: 'end', label: t.to_name ?? '' }] : []
@@ -100,7 +101,7 @@
 <dl class="card facts">
 	{#each facts as [k, v] (k)}
 		<dt>{k}</dt>
-		<dd>{v}</dd>
+		<dd>{#if k === 'Betreiber'}<OperatorIcon name={v} />{/if}{v}</dd>
 	{/each}
 </dl>
 

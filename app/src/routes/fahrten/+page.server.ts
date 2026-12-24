@@ -22,6 +22,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			id: t.id,
 			line: t.line,
 			category: t.category,
+			agency: t.agency,
 			from: t.from_name,
 			to: t.to_name ?? '',
 			depScheduled: t.dep_scheduled,

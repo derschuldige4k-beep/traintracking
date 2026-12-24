@@ -10,43 +10,66 @@ export const CATEGORIES = [
 	{ id: 'sonst', label: 'Sonstige' }
 ] as const;
 
-// Linienfarben wie bei travelynx: zuerst nach Liniennamen, sonst nach Verkehrsmittel.
-const STYLE = {
-	fern: { bg: '#B3261E', fg: '#ffffff' }, // ICE, IC, EC … rot
-	re: { bg: '#1F3B73', fg: '#ffffff' }, // RE dunkelblau
-	rb: { bg: '#6CB4EE', fg: '#0B1A2A' }, // RB, MEX, IRE … hellblau
-	sbahn: { bg: '#2E8B57', fg: '#ffffff' }, // S-Bahn grün
-	ubahn: { bg: '#F5C400', fg: '#1A1A1A' }, // U-/Stadtbahn gelb
-	tram: { bg: '#F5C400', fg: '#1A1A1A' }, // Straßenbahn gelb (wie U-/Stadtbahn)
-	bus: { bg: '#7B3FA0', fg: '#ffffff' }, // Bus lila
-	sonst: { bg: '#5A6270', fg: '#ffffff' }
-} as const;
+// Linienfarben: Standard wie bei travelynx, in den Einstellungen je Zugart änderbar.
+export const LINE_GROUPS = [
+	{ id: 'fern', label: 'Fernverkehr', hint: 'ICE, IC, EC, Nightjet …', example: 'ICE 513', color: '#B3261E' },
+	{ id: 're', label: 'Regional-Express', hint: 'RE', example: 'RE5', color: '#1F3B73' },
+	{ id: 'rb', label: 'Regionalbahn', hint: 'RB, MEX, IRE …', example: 'MEX12', color: '#6CB4EE' },
+	{ id: 'sbahn', label: 'S-Bahn', hint: 'S', example: 'S4', color: '#2E8B57' },
+	{ id: 'ubahn', label: 'U-/Stadtbahn', hint: 'U, Stadtbahn', example: 'U7', color: '#F5C400' },
+	{ id: 'tram', label: 'Straßenbahn', hint: 'Tram', example: '4', color: '#F5C400' },
+	{ id: 'bus', label: 'Bus', hint: 'Stadt- und Regionalbus', example: '61', color: '#7B3FA0' },
+	{ id: 'sonst', label: 'Sonstige', hint: 'Fähre, Seilbahn …', example: 'F1', color: '#5A6270' }
+] as const;
+export type LineGroup = (typeof LINE_GROUPS)[number]['id'];
+export type LineColors = Partial<Record<LineGroup, string>>;
+export const isLineGroup = (v: string): v is LineGroup => LINE_GROUPS.some((g) => g.id === v);
+export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-export function lineStyle(line: string, category: string): { bg: string; fg: string } {
+/** Zu welcher Zugart gehört eine Linie? Zuerst nach dem Namen, sonst nach dem Verkehrsmittel. */
+export function lineGroup(line: string, category: string): LineGroup {
 	const l = line.trim().toUpperCase();
-	if (/^(ICE|ICD|IC|EC|ECE|EN|NJ|RJX?|TGV|FLX|ES|EST|IR|D)(\s|\d|$)/.test(l)) return STYLE.fern;
-	if (/^IRE(\s|\d|$)/.test(l)) return STYLE.rb;
-	if (/^RE(\s|\d|$)/.test(l)) return STYLE.re;
-	if (/^(RB|MEX|RS|R)(\s|\d|$)/.test(l)) return STYLE.rb;
-	if (/^S(\s|\d)/.test(l)) return STYLE.sbahn;
-	if (/^(U|STB|STADTBAHN)(\s|\d)/.test(l)) return STYLE.ubahn;
-	if (/^(STR|TRAM|T)(\s|\d)/.test(l)) return STYLE.tram;
+	if (/^(ICE|ICD|IC|EC|ECE|EN|NJ|RJX?|TGV|FLX|ES|EST|IR|D)(\s|\d|$)/.test(l)) return 'fern';
+	if (/^IRE(\s|\d|$)/.test(l)) return 'rb';
+	if (/^RE(\s|\d|$)/.test(l)) return 're';
+	if (/^(RB|MEX|RS|R)(\s|\d|$)/.test(l)) return 'rb';
+	if (/^S(\s|\d)/.test(l)) return 'sbahn';
+	if (/^(U|STB|STADTBAHN)(\s|\d)/.test(l)) return 'ubahn';
+	if (/^(STR|TRAM|T)(\s|\d)/.test(l)) return 'tram';
 	switch (category) {
 		case 'fern':
-			return STYLE.fern;
+			return 'fern';
 		case 'regio':
-			return STYLE.rb;
+			return 'rb';
 		case 'sbahn':
-			return STYLE.sbahn;
+			return 'sbahn';
 		case 'ubahn':
-			return STYLE.ubahn;
+			return 'ubahn';
 		case 'tram':
-			return STYLE.tram;
+			return 'tram';
 		case 'bus':
-			return STYLE.bus;
+			return 'bus';
 		default:
-			return STYLE.sonst;
+			return 'sonst';
 	}
+}
+
+/** Schrift auf dem Badge: weiß oder dunkel, je nachdem, was auf der Hintergrundfarbe besser lesbar ist (WCAG-Kontrast). */
+export function textOn(bg: string): string {
+	const c = [1, 3, 5].map((i) => {
+		const v = parseInt(bg.slice(i, i + 2), 16) / 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+	});
+	const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	const dark = 0.012; // Luminanz von #1A1A1A
+	return (1.05) / (lum + 0.05) >= (lum + 0.05) / (dark + 0.05) ? '#ffffff' : '#1A1A1A';
+}
+
+export function lineStyle(line: string, category: string, colors?: LineColors | null): { bg: string; fg: string } {
+	const g = lineGroup(line, category);
+	const own = colors?.[g];
+	const bg = own && HEX_COLOR.test(own) ? own : LINE_GROUPS.find((x) => x.id === g)!.color;
+	return { bg, fg: textOn(bg) };
 }
 
 /** Bus, Tram und Stadtbahn halten an Steigen, Züge an Gleisen. */

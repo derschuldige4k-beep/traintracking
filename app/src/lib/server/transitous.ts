@@ -1,3 +1,4 @@
+import { learnAgency } from './operators.ts';
 import { TRANSITOUS_URL } from '$app/env/private';
 import { decodePolyline, type LatLon } from '../polyline.ts';
 
@@ -8,7 +9,7 @@ import { decodePolyline, type LatLon } from '../polyline.ts';
   Alle Antworten werden kurz zwischengespeichert, damit möglichst wenige Anfragen rausgehen.
 */
 
-const USER_AGENT = 'TrainTracking/1.1 (+https://github.com/derschuldige4k-beep/traintracking)';
+const USER_AGENT = 'TrainTracking/1.2 (+https://github.com/derschuldige4k-beep/traintracking)';
 const TIMEOUT_MS = 8000;
 
 export class TransitousError extends Error {
@@ -187,6 +188,7 @@ type MotisStopTime = {
 	headsign: string;
 	tripTo?: { name: string };
 	agencyName: string;
+	agencyUrl?: string;
 	tripId: string;
 	routeShortName: string;
 	tripShortName: string;
@@ -266,7 +268,7 @@ export async function departures(stopId: string, lat: number, lon: number, from:
 			track: st.place.track ?? st.place.scheduledTrack ?? null,
 			trackChanged: !!(st.place.track && st.place.scheduledTrack && st.place.track !== st.place.scheduledTrack),
 			cancelled: !!(st.cancelled || st.tripCancelled || st.place.cancelled),
-			agency: st.agencyName ?? ''
+			agency: (learnAgency(st.agencyName, st.agencyUrl), st.agencyName ?? '')
 		});
 	}
 	list.sort((a, b) => Date.parse(a.scheduled) - Date.parse(b.scheduled));
@@ -320,6 +322,7 @@ type MotisLeg = LineFields & {
 	realTime: boolean;
 	cancelled?: boolean;
 	agencyName?: string;
+	agencyUrl?: string;
 	tripId?: string;
 	from: MotisTripPlace;
 	to: MotisTripPlace;
@@ -392,7 +395,7 @@ export async function trip(tripId: string): Promise<TripInfo> {
 		line: lineName(leg),
 		number: tripNumber(leg, category),
 		category,
-		agency: leg.agencyName ?? '',
+		agency: (learnAgency(leg.agencyName, leg.agencyUrl), leg.agencyName ?? ''),
 		direction: directionOf(leg),
 		realtime: legs.some((l) => l.realTime),
 		cancelled: legs.every((l) => !!l.cancelled),

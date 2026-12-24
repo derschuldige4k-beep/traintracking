@@ -15,7 +15,7 @@
 	const lines = $derived<MapLine[]>(
 		data.trips.map((t) => ({
 			points: t.geometry ? decodePolyline(t.geometry) : t.straight!,
-			color: lineStyle(t.line, t.category).bg,
+			color: lineStyle(t.line, t.category, data.lineColors).bg,
 			dashed: !t.geometry,
 			weight: 4,
 			popup: { title: `${t.line}: ${t.from} → ${t.to}`, sub: `${dayLabel(t.dep)}${t.km ? ` · ${km(t.km)}` : ''}`, href: `/fahrten/${t.id}` }

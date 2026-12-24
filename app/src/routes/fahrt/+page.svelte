@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import OperatorIcon from '#lib/components/OperatorIcon.svelte';
 	import LineBadge from '#lib/components/LineBadge.svelte';
 	import TimeCell from '#lib/components/TimeCell.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
@@ -34,7 +35,7 @@
 	{#if data.trip}
 		<div class="title">
 			<div class="line"><LineBadge line={data.trip.line} category={data.trip.category} size="large" /><h1>{data.trip.direction}</h1></div>
-			<span class="sub">{[data.trip.number, data.trip.agency].filter(Boolean).join(' · ')}</span>
+			<span class="sub"><OperatorIcon name={data.trip.agency} />{[data.trip.number, data.trip.agency].filter(Boolean).join(' · ')}</span>
 		</div>
 	{:else}
 		<h1>Fahrt</h1>

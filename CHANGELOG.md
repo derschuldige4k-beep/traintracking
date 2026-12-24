@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.0 – 24.12.2026
+
+- **Betreiber-Icons:** kleines Website-Icon des Verkehrsunternehmens bei Abfahrten, in „Unterwegs“, beim Einchecken, in der Fahrtenliste und in den Fahrtdetails. Die Website eines Betreibers lernt die App aus den Transitous-Daten; so bekommen auch ältere Fahrten desselben Betreibers ein Icon. Der Server holt jedes Icon einmal ab und speichert es in `data/icons`. Im Repository liegen keine Logos.
+- **Linienfarben** unter *Einstellungen → Darstellung*: eigene Farbe je Zugart (Fernverkehr, RE, RB/MEX/IRE, S-Bahn, U-/Stadtbahn, Straßenbahn, Bus, Sonstige), mit Vorschau und Zurücksetzen. Die Schrift auf dem Linienzeichen passt sich automatisch an; die Farben gelten auch für Strecken auf den Karten und im Jahresrückblick.
+
 ## 1.1.0 – 24.12.2026
 
 - **Abfahrten:** Die Liste springt beim Öffnen zuverlässig zu den Abfahrten ab jetzt (bisher setzte der Seitenwechsel die Position wieder nach oben). Neuer schwebender Knopf „Jetzt“, sobald die aktuelle Uhrzeit aus dem Bild gescrollt ist.
