@@ -116,5 +116,6 @@ export async function sendToUser(userId: number, payload: PushPayload, opts: { t
 			console.error('[push] Zustellung fehlgeschlagen:', (e as Error).message);
 		}
 	}
+	if (subs.length) console.log(`[push] ${payload.title}${ok < subs.length ? ` – an ${ok} von ${subs.length} Geräten zugestellt` : ''}`);
 	return ok;
 }

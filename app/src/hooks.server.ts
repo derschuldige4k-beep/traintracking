@@ -1,6 +1,8 @@
+// Muss als Erstes geladen werden, damit das Protokoll in den Einstellungen auch Startmeldungen enthält.
+import '#lib/server/logbuffer.ts';
 import { redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
-import { building } from '$app/env';
+import { building, version } from '$app/env';
 import { stringify } from 'devalue';
 import { purgeExpired, userCount, validateSession } from '#lib/server/auth.ts';
 import { autoCheckoutDue, refreshAllActive } from '#lib/server/checkins.ts';
@@ -15,6 +17,7 @@ const PUBLIC_PATHS = ['/login', '/setup', '/api/health'];
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 if (!building) {
+	console.log(`[app] TrainTracking ${version} gestartet`);
 	// Abgelaufene Sitzungen und Anmelde-Zwischenschritte beim Start und danach stündlich aufräumen.
 	purgeExpired();
 	setInterval(purgeExpired, 60 * 60 * 1000).unref();

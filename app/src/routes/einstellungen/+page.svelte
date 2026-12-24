@@ -148,6 +148,19 @@
 </section>
 
 <section>
+	<h2 class="section-title">System</h2>
+	<div class="card block">
+		<div class="row">
+			<div>
+				<div class="value">Protokoll</div>
+				<div class="status">Was die App gerade tut: Echtzeit-Änderungen, Check-ins, Benachrichtigungen, Sicherungen, Fehler</div>
+			</div>
+			<a class="btn" href="/einstellungen/protokoll">Öffnen</a>
+		</div>
+	</div>
+</section>
+
+<section>
 	<h2 class="section-title">Datensicherung</h2>
 	<div class="card block">
 		<div class="row">

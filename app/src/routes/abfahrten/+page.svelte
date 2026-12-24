@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import StarButton from '#lib/components/StarButton.svelte';
 	import Attribution from '#lib/components/Attribution.svelte';
@@ -38,13 +38,30 @@
 	}
 
 	// Beim Öffnen zu „jetzt“ springen, abgefahrene Züge liegen darüber.
+	// afterNavigate statt onMount: SvelteKit setzt die Scrollposition nach dem Seitenwechsel sonst wieder nach oben.
 	let nowMark = $state<HTMLElement>();
 	let topH = $state(0);
-	const toNow = () => {
-		if (past.length && nowMark) scrollTo({ top: nowMark.getBoundingClientRect().top + scrollY - topH - 8 });
+	const toNow = (smooth = false) => {
+		if (!nowMark) return;
+		const top = nowMark.getBoundingClientRect().top + scrollY - topH - 8;
+		scrollTo({ top: Math.max(0, top), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
 	};
-	onMount(() => {
-		if (!data.range.custom) toNow();
+	afterNavigate(({ type }) => {
+		// „Früher“/„Später“ (eigener Zeitraum) behalten die Position
+		if (data.range.custom && type === 'goto') return;
+		if (past.length) requestAnimationFrame(() => toNow());
+	});
+
+	// Schwebender „Jetzt“-Knopf: erscheint, sobald die Markierung „Ab jetzt“ aus dem Bild ist
+	let markPos = $state<'sichtbar' | 'oben' | 'unten'>('sichtbar');
+	$effect(() => {
+		if (!nowMark) return;
+		const io = new IntersectionObserver(
+			([e]) => (markPos = e.isIntersecting ? 'sichtbar' : e.boundingClientRect.top < (e.rootBounds?.top ?? 0) + topH ? 'oben' : 'unten'),
+			{ rootMargin: `-${topH}px 0px -96px 0px` }
+		);
+		io.observe(nowMark);
+		return () => io.disconnect();
 	});
 
 	// Zeitauswahl
@@ -149,6 +166,15 @@
 		{loading === 'spaeter' ? 'Lade …' : `Später (bis ${time(new Date(end + 30 * 60 * 1000).toISOString())})`}
 	</button>
 	<p class="muted small">Zum Einchecken eine Abfahrt antippen.</p>
+
+	{#if markPos !== 'sichtbar'}
+		<button class="jump" type="button" onclick={() => toNow(true)} aria-label={live ? 'Zu den Abfahrten ab jetzt springen' : `Zu den Abfahrten ab ${time(data.range.at)} springen`}>
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				{#if markPos === 'oben'}<path d="M12 19V5m-6 6 6-6 6 6" />{:else}<path d="M12 5v14m-6-6 6 6 6-6" />{/if}
+			</svg>
+			{live ? 'Jetzt' : time(data.range.at)}
+		</button>
+	{/if}
 {/if}
 
 {#snippet rows(list: typeof shown)}
@@ -368,5 +394,41 @@
 	}
 	.refresh {
 		align-self: center;
+	}
+	.jump {
+		all: unset;
+		box-sizing: border-box;
+		position: fixed;
+		right: max(16px, calc((100vw - 640px) / 2 + 16px));
+		bottom: calc(96px + env(safe-area-inset-bottom));
+		z-index: 20;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 44px;
+		padding: 0 18px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+		font-size: 15px;
+		cursor: pointer;
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+		animation: jump-in 0.18s ease-out;
+	}
+	.jump:focus-visible {
+		outline: 2px solid var(--fg);
+		outline-offset: 2px;
+	}
+	@keyframes jump-in {
+		from {
+			transform: translateY(8px);
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.jump {
+			animation: none;
+		}
 	}
 </style>

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.0 – 24.12.2026
+
+- **Abfahrten:** Die Liste springt beim Öffnen zuverlässig zu den Abfahrten ab jetzt (bisher setzte der Seitenwechsel die Position wieder nach oben). Neuer schwebender Knopf „Jetzt“, sobald die aktuelle Uhrzeit aus dem Bild gescrollt ist.
+- **Protokoll** unter *Einstellungen → System*: was die App gerade tut (Echtzeit-Änderungen der laufenden Fahrt, Check-ins, Benachrichtigungen, Sicherungen, Fehler), mit Filter, Suche, Live-Aktualisierung und Download als Textdatei.
+
 ## 1.0.1 – 21.12.2026
 
 - **Echtzeit bleibt aktuell:** Der Server holt für eine laufende Fahrt selbst regelmäßig die Echtzeit, auch wenn die App geschlossen ist (rund um Abfahrt und Ankunft jede Minute, sonst alle 3 Minuten). Bisher geschah das nur, solange „Unterwegs“ offen war.

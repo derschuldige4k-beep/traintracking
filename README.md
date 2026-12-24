@@ -17,7 +17,7 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
 **Einchecken und unterwegs**
 - Haltestellen in der Nähe (Standort) und Suche, Favoriten, zuletzt genutzte Haltestellen
-- Abfahrten mit Echtzeit, Gleis, Gleiswechsel und Ausfällen; 30 Minuten zurück und voraus blätterbar; Filter nach Verkehrsmittel
+- Abfahrten mit Echtzeit, Gleis, Gleiswechsel und Ausfällen; 30 Minuten zurück und voraus blätterbar, Knopf „Jetzt“; Filter nach Verkehrsmittel
 - Check-in mit Ausstieg, „Unterwegs“ mit Fortschritt, nächstem Halt, Ausstiegsgleis und Live-Karte
 - Echtzeit wird auch bei geschlossener App laufend aktualisiert, mit Anzeige „Echtzeit: vor X Min.“
 - Anschlüsse am Ausstieg kurz vor der Ankunft, Umstieg mit einem Tipp
@@ -45,6 +45,7 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 - Designs Windows 11, Metro und Frutiger Aero, jeweils hell, dunkel oder nach System
 - Import der travelynx-Historie (JSON-Export), Export als CSV oder JSON, Import aus eigenem Export
 - Tägliche Datensicherung mit Aufbewahrung, zusätzlich vor jedem Import
+- Protokoll in den Einstellungen: Echtzeit-Änderungen, Check-ins, Benachrichtigungen, Sicherungen und Fehler, mit Suche und Download
 
 **Sicherheit**
 - Anmeldung mit Passwort, Zwei-Faktor (TOTP) mit Wiederherstellungscodes und Passkeys

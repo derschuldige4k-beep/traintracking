@@ -129,7 +129,9 @@ function insertTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: numb
 /** Einchecken. Ausstieg ist optional und kann später gewählt werden. */
 export function checkIn(userId: number, t: TripInfo, boardIdx: number, exitIdx: number | null): number {
 	if (activeCheckin(userId)) throw new CheckinError('Du bist bereits eingecheckt. Bitte erst auschecken oder den Check-in rückgängig machen.');
-	return insertTrip(userId, t, boardIdx, exitIdx, 'aktiv');
+	const id = insertTrip(userId, t, boardIdx, exitIdx, 'aktiv');
+	console.log(`[checkin] Eingecheckt: ${t.line} ab ${t.stops[boardIdx]?.name ?? '?'}${exitIdx !== null && t.stops[exitIdx] ? ` bis ${t.stops[exitIdx].name}` : ''}`);
+	return id;
 }
 
 /** Vergangene Fahrt direkt als abgeschlossen speichern (ohne Check-in). Geht auch während einer laufenden Fahrt. */
@@ -174,6 +176,7 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 	const b = t.stops[boardIdx];
 	const e = t.stops[exitIdx];
 	const route = b && e ? routeBetween(t, boardIdx, exitIdx) : null;
+	logChanges(c, b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null);
 	getDb()
 		.prepare(
 			`UPDATE checkins SET
@@ -184,6 +187,23 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 		)
 		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null, Date.now(), Date.now(), c.id);
 	return { checkin: activeCheckin(userId)!, trip: t, boardIdx, exitIdx, error: null };
+}
+
+const hmFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+const lateBy = (plan: string | null, actual: string | null) => (plan && actual ? Math.floor(Date.parse(actual) / 60000) - Math.floor(Date.parse(plan) / 60000) : null);
+const fmtLate = (m: number | null) => (m === null ? 'ohne Echtzeit' : m === 0 ? 'pünktlich' : m > 0 ? `+${m}` : `${m}`);
+
+/** Schreibt ins Protokoll, wenn sich Verspätung oder Gleis der laufenden Fahrt ändern. */
+function logChanges(c: CheckinRow, dep: string | null, depTrack: string | null, arr: string | null, arrTrack: string | null) {
+	const tag = `[echtzeit] ${c.line}${c.number && !c.line.includes(c.number) ? ` (${c.number})` : ''}`;
+	const d0 = lateBy(c.dep_scheduled, c.dep_actual), d1 = lateBy(c.dep_scheduled, dep);
+	if (d1 !== null && d1 !== d0) console.log(`${tag}: Abfahrt ${hmFmt.format(new Date(c.dep_scheduled))} in ${c.from_name} jetzt ${fmtLate(d1)} (vorher ${fmtLate(d0)})`);
+	if (depTrack && c.dep_track && depTrack !== c.dep_track) console.log(`${tag}: Abfahrt jetzt Gl. ${depTrack} (vorher ${c.dep_track})`);
+	if (c.to_stop_id && c.arr_scheduled) {
+		const a0 = lateBy(c.arr_scheduled, c.arr_actual), a1 = lateBy(c.arr_scheduled, arr);
+		if (a1 !== null && a1 !== a0) console.log(`${tag}: Ankunft ${hmFmt.format(new Date(c.arr_scheduled))} in ${c.to_name} jetzt ${fmtLate(a1)} (vorher ${fmtLate(a0)})`);
+		if (arrTrack && c.arr_track && arrTrack !== c.arr_track) console.log(`${tag}: Ausstieg jetzt Gl. ${arrTrack} (vorher ${c.arr_track})`);
+	}
 }
 
 /**
@@ -234,6 +254,8 @@ export function checkOut(userId: number, auto = false): CheckinRow {
 	if (!c.to_stop_id) throw new CheckinError('Bitte zuerst den Ausstieg wählen.');
 	const now = Date.now();
 	getDb().prepare(`UPDATE checkins SET status = 'fertig', auto_checkout = ?, checked_out_at = ?, updated_at = ? WHERE id = ?`).run(auto ? 1 : 0, now, now, c.id);
+	const late = lateBy(c.arr_scheduled, c.arr_actual);
+	console.log(`[checkin] ${auto ? 'Automatisch ausgecheckt' : 'Ausgecheckt'}: ${c.line} in ${c.to_name} (Ankunft ${fmtLate(late)})`);
 	return { ...c, status: 'fertig', auto_checkout: auto ? 1 : 0, checked_out_at: now };
 }
 
@@ -244,6 +266,7 @@ export function undoCheckin(userId: number): boolean {
 	if (!c) return false;
 	// Eine daraus entstandene geplante Fahrt wieder öffnen
 	db.prepare(`UPDATE planned SET status = 'offen', checkin_id = NULL WHERE user_id = ? AND checkin_id = ?`).run(userId, c.id);
+	console.log(`[checkin] Check-in rückgängig: ${c.line} ab ${c.from_name}`);
 	return db.prepare(`DELETE FROM checkins WHERE id = ?`).run(c.id).changes > 0;
 }
 
