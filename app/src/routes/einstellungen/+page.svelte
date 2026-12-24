@@ -160,6 +160,13 @@
 			</div>
 			<a class="btn" href="/einstellungen/protokoll">Öffnen</a>
 		</div>
+		<div class="row sep">
+			<div>
+				<div class="value">Betreiber-Icons</div>
+				<div class="status">Website je Verkehrsunternehmen prüfen oder selbst festlegen</div>
+			</div>
+			<a class="btn" href="/einstellungen/betreiber">Öffnen</a>
+		</div>
 	</div>
 </section>
 

@@ -13,14 +13,28 @@ import { getDb } from './db.ts';
   - Der Server holt das Icon einmal ab und speichert es in data/icons (30 Tage; „kein Icon“ 7 Tage).
   - Sicherheit: nur https, nur öffentliche Adressen (keine Geräte im Heimnetz), Weiterleitungen werden einzeln geprüft,
     nur echte Rasterbilder (PNG, ICO, GIF, JPEG, WebP), höchstens 300 KB. Kein SVG (könnte Skripte enthalten).
+  - Kommt der Server nicht direkt an das Icon (manche Seiten, z. B. bahn.de, sperren Server), fragt er den Icon-Dienst
+    von DuckDuckGo. Dorthin geht nur die Domain des Betreibers.
+  - Für verbreitete Betreiber ist die Website fest hinterlegt; in den Einstellungen lässt sie sich je Betreiber selbst festlegen.
   - Im Repository liegen keine Logos.
 */
 
-const UA = 'TrainTracking/1.2 (+https://github.com/derschuldige4k-beep/traintracking)';
+const UA = 'TrainTracking/1.3 (+https://github.com/derschuldige4k-beep/traintracking)';
 const DIR = join(dirname(DATABASE_PATH), 'icons');
 const OK_TTL = 30 * 86400_000;
 const NONE_TTL = 7 * 86400_000;
 const MAX_BYTES = 300 * 1024;
+const CACHE_V = 2; // ältere „kein Icon“-Einträge (vor dem DuckDuckGo-Ersatz) gelten als abgelaufen
+
+// Fest hinterlegte Websites (Name des Betreibers → Domain); geprüft im Dezember 2026
+const KNOWN: [RegExp, string][] = [
+	[/^(DB(\s|$)|Deutsche Bahn)/i, 'bahn.de'],
+	[/^Arverio Baden-W/i, 'arverio-bw.de'],
+	[/^Arverio/i, 'arverio.de'],
+	[/^Albtal-Verkehrs-Gesellschaft|^AVG(\s|$)/i, 'avg.info'],
+	[/^SWEG/i, 'sweg.de'],
+	[/^National Express/i, 'nationalexpress.de']
+];
 
 /** Domain aus einer Website-Adresse, ohne „www.“; null, wenn unbrauchbar. */
 export function domainOf(url: string | null | undefined): string | null {
@@ -44,24 +58,48 @@ export function learnAgency(name: string | undefined, url: string | undefined): 
 	learned.set(n, d);
 	try {
 		getDb()
-			.prepare('INSERT INTO agency_sites (name, domain, seen_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET domain = excluded.domain, seen_at = excluded.seen_at')
+			.prepare(
+				'INSERT INTO agency_sites (name, domain, seen_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET domain = excluded.domain, seen_at = excluded.seen_at WHERE agency_sites.manual = 0'
+			)
 			.run(n, d, Date.now());
 	} catch {
 		/* nie die Fahrplanabfrage stören */
 	}
 }
 
-/** Website zu einem Betreibernamen, null wenn unbekannt oder offensichtlich nur ein Platzhalter. */
-export function domainFor(name: string): string | null {
+export type SiteSource = 'eigene' | 'hinterlegt' | 'transitous' | 'sammeladresse' | null;
+
+/** Website zu einem Betreibernamen samt Herkunft. Reihenfolge: eigene Angabe, fest hinterlegt, von Transitous gelernt. */
+export function siteFor(name: string): { domain: string | null; source: SiteSource; learned: string | null } {
 	const n = name.trim();
-	if (!n) return null;
-	if (/^DB(\s|$)/.test(n) || /^Deutsche Bahn/i.test(n)) return 'bahn.de';
+	if (!n) return { domain: null, source: null, learned: null };
 	const db = getDb();
-	const row = db.prepare('SELECT domain FROM agency_sites WHERE name = ?').get(n) as { domain: string } | undefined;
-	if (!row) return null;
+	const row = db.prepare('SELECT domain, manual FROM agency_sites WHERE name = ?').get(n) as { domain: string; manual: number } | undefined;
+	if (row?.manual) return { domain: row.domain, source: 'eigene', learned: null };
+	const known = KNOWN.find(([re]) => re.test(n))?.[1];
+	if (known) return { domain: known, source: 'hinterlegt', learned: row?.domain ?? null };
+	if (!row) return { domain: null, source: null, learned: null };
 	// Steht dieselbe Website bei vielen verschiedenen Betreibern, ist es eher ein Verbund oder Platzhalter → kein Icon
-	const shared = (db.prepare('SELECT COUNT(*) AS c FROM agency_sites WHERE domain = ?').get(row.domain) as { c: number }).c;
-	return shared >= 4 && row.domain !== 'bahn.de' ? null : row.domain;
+	const shared = (db.prepare('SELECT COUNT(*) AS c FROM agency_sites WHERE domain = ? AND manual = 0').get(row.domain) as { c: number }).c;
+	return shared >= 4 ? { domain: null, source: 'sammeladresse', learned: row.domain } : { domain: row.domain, source: 'transitous', learned: row.domain };
+}
+
+export const domainFor = (name: string) => siteFor(name).domain;
+
+/** Website eines Betreibers selbst festlegen (domain = null: eigene Angabe entfernen). */
+export function setSite(name: string, domain: string | null) {
+	const db = getDb();
+	if (domain) db.prepare('INSERT INTO agency_sites (name, domain, seen_at, manual) VALUES (?, ?, ?, 1) ON CONFLICT(name) DO UPDATE SET domain = excluded.domain, manual = 1').run(name, domain, Date.now());
+	else db.prepare('DELETE FROM agency_sites WHERE name = ? AND manual = 1').run(name);
+	learned.delete(name);
+}
+
+/** Zwischengespeichertes Icon einer Domain verwerfen (beim nächsten Aufruf neu holen). */
+export async function forgetIcon(domain: string) {
+	const file = join(DIR, domain.replace(/[^a-z0-9.-]/g, '_'));
+	const { rm } = await import('node:fs/promises');
+	await rm(`${file}.json`, { force: true });
+	await rm(`${file}.img`, { force: true });
 }
 
 function privateAddress(ip: string): boolean {
@@ -146,7 +184,7 @@ async function candidates(domain: string): Promise<string[]> {
 	return [...out.sort((a, b) => b.score - a.score).map((c) => c.href), `https://${domain}/favicon.ico`, `https://www.${domain}/favicon.ico`];
 }
 
-async function download(domain: string): Promise<{ type: string; data: Buffer } | null> {
+async function download(domain: string): Promise<{ type: string; data: Buffer; via?: string } | null> {
 	for (const href of await candidates(domain)) {
 		let data: Buffer | null = null;
 		if (href.startsWith('data:image/png;base64,')) data = Buffer.from(href.slice(22), 'base64');
@@ -157,6 +195,11 @@ async function download(domain: string): Promise<{ type: string; data: Buffer } 
 		const type = data && data.length <= MAX_BYTES ? imageType(data) : null;
 		if (type && data) return { type, data };
 	}
+	// Ersatz: Icon-Dienst von DuckDuckGo (antwortet mit 404, wenn er keins hat)
+	const res = await safeFetch(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
+	const data = res ? await readLimited(res, MAX_BYTES) : null;
+	const type = data ? imageType(data) : null;
+	if (type && data) return { type, data, via: 'DuckDuckGo' };
 	return null;
 }
 
@@ -166,8 +209,8 @@ const inflight = new Map<string, Promise<{ type: string; data: Buffer } | null>>
 export async function iconFor(domain: string): Promise<{ type: string; data: Buffer } | null> {
 	const file = join(DIR, domain.replace(/[^a-z0-9.-]/g, '_'));
 	try {
-		const meta = JSON.parse(await readFile(`${file}.json`, 'utf8')) as { type?: string; at: number };
-		if (Date.now() - meta.at < (meta.type ? OK_TTL : NONE_TTL)) return meta.type ? { type: meta.type, data: await readFile(`${file}.img`) } : null;
+		const meta = JSON.parse(await readFile(`${file}.json`, 'utf8')) as { type?: string; at: number; v?: number };
+		if ((meta.type || (meta.v ?? 0) >= CACHE_V) && Date.now() - meta.at < (meta.type ? OK_TTL : NONE_TTL)) return meta.type ? { type: meta.type, data: await readFile(`${file}.img`) } : null;
 	} catch {
 		/* noch nicht im Zwischenspeicher */
 	}
@@ -178,11 +221,11 @@ export async function iconFor(domain: string): Promise<{ type: string; data: Buf
 			try {
 				mkdirSync(DIR, { recursive: true, mode: 0o700 });
 				if (icon) await writeFile(`${file}.img`, icon.data);
-				await writeFile(`${file}.json`, JSON.stringify({ type: icon?.type, at: Date.now() }));
+				await writeFile(`${file}.json`, JSON.stringify({ type: icon?.type, at: Date.now(), v: CACHE_V }));
 			} catch (e) {
 				console.warn('[betreiber] Icon nicht speicherbar:', (e as Error).message);
 			}
-			console.log(`[betreiber] ${icon ? `Icon für ${domain} geladen (${Math.round(icon.data.length / 102.4) / 10} KB)` : `kein Icon für ${domain} gefunden`}`);
+			console.log(`[betreiber] ${icon ? `Icon für ${domain} geladen${icon.via ? ` (über ${icon.via})` : ''}, ${Math.round(icon.data.length / 102.4) / 10} KB` : `kein Icon für ${domain} gefunden`}`);
 			return icon;
 		})().finally(() => inflight.delete(domain));
 		inflight.set(domain, p);

@@ -5,7 +5,7 @@ Selbst gehostete Web-App zum Erfassen und Auswerten eigener Zugfahrten – entst
 Fahrplan- und Echtzeitdaten kommen von [Transitous](https://transitous.org/). Die App läuft als
 Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
-Aktuelle Version: **1.2.1** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+Aktuelle Version: **1.3.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center">
   <img src="docs/screenshots/start.png" width="250" alt="Startseite mit geplanter Fahrt, Entschädigungshinweis, Jahresrückblick und Favoriten">
@@ -232,7 +232,7 @@ Erster Blick immer in **Einstellungen → System → Protokoll** oder auf dem Se
 - **Passkey funktioniert nach einem Adresswechsel nicht** – Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Mit Passwort und Code anmelden und den Passkey neu anlegen.
 - **Benachrichtigungen kommen nicht** – unter *Einstellungen → Benachrichtigungen* „Test“ drücken. Kommt nichts an: Benachrichtigungen für Chrome bzw. die installierte App in den Android-Einstellungen erlauben und den Akku-Sparmodus für die App lockern.
 - **Echtzeit wirkt veraltet** – „Echtzeit: vor X Min.“ in „Unterwegs“ zeigt, wann zuletzt abgefragt wurde; Änderungen stehen im Protokoll. Transitous kann ein bis zwei Minuten hinter dem DB Navigator liegen.
-- **Kein Icon beim Betreiber** – das Icon kommt von der Website, die Transitous zum Betreiber mitliefert. Fehlt sie oder hat die Seite kein brauchbares Icon, bleibt der Platz leer (im Protokoll: „kein Icon für … gefunden“, neuer Versuch nach 7 Tagen).
+- **Kein Icon beim Betreiber** – das Icon kommt von der Website des Betreibers (fest hinterlegt, von Transitous mitgeliefert oder von dir eingetragen). Unter *Einstellungen → System → Betreiber-Icons* siehst du, welche Website die App nimmt, und kannst sie ändern. Findet weder die Website noch DuckDuckGo ein Icon, bleibt der Platz leer (im Protokoll: „kein Icon für … gefunden“, neuer Versuch nach 7 Tagen oder per „Icon neu laden“).
 
 ## Gut zu wissen
 
@@ -245,7 +245,7 @@ Erster Blick immer in **Einstellungen → System → Protokoll** oder auf dem Se
 - **Bundesländer und Staaten** ermittelt die App offline (Gemeindeschlüssel der Haltestelle bzw. Grenzen aus
   Natural Earth). Halte direkt an einer Grenze können vereinzelt dem Nachbarn zugeordnet sein.
 - **Benachrichtigungen** laufen Ende-zu-Ende-verschlüsselt über den Push-Dienst des Browsers (bei Chrome: Google).
-- **Betreiber-Icons:** Der Server ruft dafür die Website des Verkehrsunternehmens ab (nur das Icon, einmal, dann zwischengespeichert in `data/icons`). Im Repository liegen keine Logos.
+- **Betreiber-Icons:** Der Server ruft dafür die Website des Verkehrsunternehmens ab (nur das Icon, einmal, dann zwischengespeichert in `data/icons`). Klappt das nicht, fragt er den Icon-Dienst von DuckDuckGo (`icons.duckduckgo.com`); dabei wird nur die Domain des Betreibers übertragen. Im Repository liegen keine Logos.
 - **Protokoll** in den Einstellungen: die letzten 2.000 Einträge seit dem letzten Start der App, nur im Arbeitsspeicher. Passwörter und Schlüssel stehen nie darin.
 
 ## Datenquellen und Lizenzen

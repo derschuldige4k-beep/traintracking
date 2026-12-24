@@ -210,6 +210,10 @@ const migrations: string[] = [
 		domain   TEXT NOT NULL,
 		seen_at  INTEGER NOT NULL
 	);
+	`,
+	// 13: Website eines Betreibers von Hand festlegen (wird nicht von Transitous überschrieben)
+	`
+	ALTER TABLE agency_sites ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
 	`
 ];
 

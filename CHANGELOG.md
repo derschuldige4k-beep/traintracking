@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.0 – 24.12.2026
+
+- **Betreiber-Icons zuverlässiger:** Kommt der Server nicht direkt an das Icon einer Website (bahn.de z. B. sperrt Server), holt er es über den Icon-Dienst von DuckDuckGo; dorthin geht nur die Domain. Frühere „kein Icon gefunden“-Ergebnisse werden nach dem Update neu versucht.
+- Für verbreitete Betreiber ist die Website fest hinterlegt (DB, Arverio, AVG, SWEG, National Express).
+- Neue Seite *Einstellungen → System → Betreiber-Icons*: alle Betreiber aus deinen Fahrten mit Icon, Anzahl der Fahrten und erkannter Website. Die Website lässt sich je Betreiber selbst eintragen, korrigieren oder entfernen, das Icon neu laden.
+
 ## 1.2.1 – 24.12.2026
 
 - Statistik: Der Hinweis zur Pünktlichkeit war missverständlich. Gezählt werden alle Fahrten mit tatsächlicher Ankunftszeit, egal ob aus der Echtzeit oder von Hand eingetragen; das war schon immer so. Neu steht dabei, wie viele Fahrten keine Ankunftszeit haben und deshalb nicht mitzählen.

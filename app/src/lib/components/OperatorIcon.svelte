@@ -3,7 +3,7 @@
 	// Kleines Website-Icon des Betreibers; verschwindet, wenn keins bekannt ist.
 	// Nur im Browser gerendert: beim Server-Rendern hängt Svelte an Bilder mit Fehlerbehandlung ein
 	// onerror-Attribut (Inline-Skript), und das blockiert die Content Security Policy.
-	let { name, label = false }: { name: string | null | undefined; label?: boolean } = $props();
+	let { name, label = false, size = 14 }: { name: string | null | undefined; label?: boolean; size?: number } = $props();
 	let failed = $state(false);
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
@@ -19,11 +19,12 @@
 {#if mounted && name && !failed}
 	<img
 		class="op"
-		src="/betreiber/icon?name={encodeURIComponent(name)}"
+		src="/betreiber/icon?v=2&name={encodeURIComponent(name)}"
 		alt={label ? name : ''}
 		title={name}
-		width="14"
-		height="14"
+		width={size}
+		height={size}
+		style="width:{size}px;height:{size}px"
 		loading="lazy"
 		decoding="async"
 		use:watch

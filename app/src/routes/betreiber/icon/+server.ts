@@ -6,7 +6,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	const name = (url.searchParams.get('name') ?? '').slice(0, 200);
 	const domain = domainFor(name);
 	const icon = domain ? await iconFor(domain) : null;
-	if (!icon) return new Response(null, { status: 404, headers: { 'cache-control': 'private, max-age=86400' } });
+	if (!icon) return new Response(null, { status: 404, headers: { 'cache-control': 'private, max-age=600' } });
 	return new Response(new Uint8Array(icon.data), {
 		headers: {
 			'content-type': icon.type,
