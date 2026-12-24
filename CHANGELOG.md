@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.1 – 24.12.2026
+
+- Statistik: Der Hinweis zur Pünktlichkeit war missverständlich. Gezählt werden alle Fahrten mit tatsächlicher Ankunftszeit, egal ob aus der Echtzeit oder von Hand eingetragen; das war schon immer so. Neu steht dabei, wie viele Fahrten keine Ankunftszeit haben und deshalb nicht mitzählen.
+- Fahrtdetails: Statt „keine Echtzeitdaten“ steht bei fehlender Ankunftszeit jetzt, dass man sie über „Bearbeiten“ nachtragen kann.
+
 ## 1.2.0 – 24.12.2026
 
 - **Betreiber-Icons:** kleines Website-Icon des Verkehrsunternehmens bei Abfahrten, in „Unterwegs“, beim Einchecken, in der Fahrtenliste und in den Fahrtdetails. Die Website eines Betreibers lernt die App aus den Transitous-Daten; so bekommen auch ältere Fahrten desselben Betreibers ein Icon. Der Server holt jedes Icon einmal ab und speichert es in `data/icons`. Im Repository liegen keine Logos.

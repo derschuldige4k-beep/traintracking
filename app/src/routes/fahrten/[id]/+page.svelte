@@ -21,7 +21,7 @@
 			['Datum', longDate(t.dep_scheduled)],
 			['Dauer', dur],
 			['Strecke', t.distance_m ? `${km(t.distance_m / 1000)}${t.geometry ? '' : ' (Luftlinie zwischen Halten)'}` : '–'],
-			['Ankunft', arrDelay === null ? 'keine Echtzeitdaten' : arrDelay > 0 ? `${arrDelay} min verspätet` : 'pünktlich'],
+			['Ankunft', arrDelay === null ? 'keine tatsächliche Ankunftszeit (über „Bearbeiten“ nachtragen)' : arrDelay > 0 ? `${arrDelay} min verspätet` : 'pünktlich'],
 			['Verkehrsmittel', CATEGORIES.find((c) => c.id === t.category)?.label ?? t.category],
 			['Zugnummer', t.number],
 			['Betreiber', t.agency],

@@ -198,7 +198,10 @@
 			<span class="l">{s.maxDelay ? `größte Verspätung · ${s.maxDelay.line}, ${dayLabel(s.maxDelay.date)}` : 'größte Verspätung'}</span>
 		</div>
 	</div>
-	<p class="note">Pünktlich heißt wie bei der DB: weniger als 6 Minuten zu spät. Gezählt werden nur Fahrten mit Echtzeitdaten.</p>
+	<p class="note">
+		Pünktlich heißt wie bei der DB: weniger als 6 Minuten zu spät. Gezählt werden alle Fahrten mit tatsächlicher Ankunftszeit – aus der Echtzeit oder von dir eingetragen.
+		{#if s.count > s.withRealtime}{s.count - s.withRealtime} {s.count - s.withRealtime === 1 ? 'Fahrt hat' : 'Fahrten haben'} keine Ankunftszeit und {s.count - s.withRealtime === 1 ? 'zählt' : 'zählen'} nicht mit.{/if}
+	</p>
 
 	{#if data.year !== null}
 		<YearCalendar trips={data.trips} year={data.year} />
