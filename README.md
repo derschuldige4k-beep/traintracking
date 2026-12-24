@@ -2,33 +2,41 @@
 
 Selbst gehostete Web-App zum Erfassen und Auswerten eigener Zugfahrten – entstanden als Ersatz für
 [travelynx](https://codeberg.org/derf/travelynx), für einen Benutzer auf dem eigenen Server.
-Fahrplan- und Echtzeitdaten kommen von [Transitous](https://transitous.org/), die App läuft als
+Fahrplan- und Echtzeitdaten kommen von [Transitous](https://transitous.org/). Die App läuft als
 Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
+Aktuelle Version: **1.2.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+
 <p align="center">
-  <img src="docs/screenshots/start.png" width="250" alt="Startseite mit geplanter Fahrt, Vorschlag und Favoriten">
-  <img src="docs/screenshots/unterwegs.png" width="250" alt="Laufende Fahrt mit Fortschritt, nächstem Halt und Anschlüssen">
+  <img src="docs/screenshots/start.png" width="250" alt="Startseite mit geplanter Fahrt, Entschädigungshinweis, Jahresrückblick und Favoriten">
+  <img src="docs/screenshots/unterwegs.png" width="250" alt="Laufende Fahrt mit Fortschritt, nächstem Halt, Echtzeit-Stand und Anschlüssen">
   <img src="docs/screenshots/statistik.png" width="250" alt="Statistik mit Fahrten, Kilometern und Pünktlichkeit">
 </p>
 
-<sub>Alle Bilder zeigen erfundene Demo-Daten aus Köln. Die Karten sind ohne Hintergrundkarte aufgenommen; im Betrieb liegt dort OpenStreetMap.</sub>
+<sub>Alle Bilder zeigen erfundene Demo-Daten aus Köln. Karten und Betreiber-Icons fehlen in den Bildern, weil sie bei der Aufnahme nicht aus dem Internet geladen werden konnten; im Betrieb liegt unter den Strecken eine OpenStreetMap-Karte.</sub>
+
+## Inhalt
+
+- [Funktionen](#funktionen) · [Bilder](#bilder)
+- [Inbetriebnahme](#inbetriebnahme) · [Konfiguration](#konfiguration) · [Updates](#updates)
+- [Datensicherung](#datensicherung) · [Export und Import](#export-und-import) · [Daten auf dem Server](#daten-auf-dem-server)
+- [Fehlersuche](#fehlersuche) · [Gut zu wissen](#gut-zu-wissen) · [Datenquellen und Lizenzen](#datenquellen-und-lizenzen)
 
 ## Funktionen
 
 **Einchecken und unterwegs**
-- Haltestellen in der Nähe (Standort) und Suche, Favoriten, zuletzt genutzte Haltestellen
-- Abfahrten mit Echtzeit, Gleis, Gleiswechsel und Ausfällen; 30 Minuten zurück und voraus blätterbar, Knopf „Jetzt“; Filter nach Verkehrsmittel
-- Check-in mit Ausstieg, „Unterwegs“ mit Fortschritt, nächstem Halt, Ausstiegsgleis und Live-Karte
-- Echtzeit wird auch bei geschlossener App laufend aktualisiert, mit Anzeige „Echtzeit: vor X Min.“
+- Haltestellen in der Nähe (Standort) und Suche, Favoriten, zuletzt genutzte Haltestellen, Vorschläge für die nächste Fahrt anhand der eigenen Gewohnheiten
+- Abfahrten mit Echtzeit, Gleis, Gleiswechsel und Ausfällen; öffnet bei „jetzt“, 30 Minuten zurück und voraus blätterbar, schwebender Knopf „Jetzt“; Filter nach Verkehrsmittel; Zeitauswahl
+- Check-in mit Ausstieg; „Unterwegs“ mit Fortschritt, nächstem Halt, Ausstiegsgleis und Live-Karte
+- Echtzeit wird vom Server laufend nachgezogen, auch bei geschlossener App; Anzeige „Echtzeit: vor X Min.“ mit Knopf „Aktualisieren“
 - Anschlüsse am Ausstieg kurz vor der Ankunft, Umstieg mit einem Tipp
 - Auschecken, Check-in rückgängig, automatisches Auschecken 30 Minuten nach Ankunft
-- Vorschläge für die nächste Fahrt anhand der eigenen Gewohnheiten
 
 **Fahrten**
-- Liste nach Monaten, Details mit Strecke auf der Karte, Notizen, kleines Icon des Betreibers
+- Liste nach Monaten, Details mit Strecke auf der Karte, Notizen, kleines Website-Icon des Betreibers
 - Fahrten bearbeiten und nachtragen
 - Übersichtskarte aller Fahrten, nach Jahr filterbar
-- Geplante Fahrten aus einem DB-Ticket (PDF); das PDF wird nur im Browser gelesen, Name, Auftragsnummer und Preis verlassen das Gerät nicht
+- Geplante Fahrten aus einem DB-Ticket (PDF) mit direktem Check-in; das PDF wird nur im Browser gelesen, Name, Auftragsnummer und Preis verlassen das Gerät nicht
 
 **Auswertung**
 - Statistik: Fahrten, Kilometer, Zeit, Pünktlichkeit, Verspätungen, Verkehrsmittel, häufigste Linien, Halte und Strecken
@@ -38,14 +46,17 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
 **Geld**
 - Fahrgastrechte-Helfer: Fahrten ab 60 Minuten Verspätung, geschätzte Entschädigung, Frist, Angaben zum Abschreiben für das DB-Formular (abschicken musst du selbst)
-- Deutschlandticket-Rechner: pro Monat die Einzelpreise der Nahverkehrsfahrten gegen den Ticketpreis
+- Deutschlandticket-Rechner: pro Monat die Einzelpreise der Nahverkehrsfahrten gegen den Ticketpreis, mit eigenen Streckenpreisen
 
-**App und Daten**
-- Als App installierbar (PWA), Benachrichtigungen: Abfahrt geplanter Fahrten, Gleiswechsel, Ankunft in 5 Minuten, Entschädigung und Fristen
-- Designs Windows 11, Metro und Frutiger Aero, jeweils hell, dunkel oder nach System; Linienfarben je Zugart einstellbar
+**App und Einstellungen**
+- Als App installierbar (PWA); Benachrichtigungen: Abfahrt geplanter Fahrten, Gleiswechsel, Ankunft in 5 Minuten, Entschädigung und Fristen
+- Designs Windows 11, Metro und Frutiger Aero, jeweils hell, dunkel oder nach System
+- Linienfarben je Zugart einstellbar; die Schrift auf dem Linienzeichen passt sich automatisch an
+- Protokoll: Echtzeit-Änderungen, Check-ins, Benachrichtigungen, Sicherungen und Fehler, mit Filter, Suche und Download
+
+**Daten**
 - Import der travelynx-Historie (JSON-Export), Export als CSV oder JSON, Import aus eigenem Export
 - Tägliche Datensicherung mit Aufbewahrung, zusätzlich vor jedem Import
-- Protokoll in den Einstellungen: Echtzeit-Änderungen, Check-ins, Benachrichtigungen, Sicherungen und Fehler, mit Suche und Download
 
 **Sicherheit**
 - Anmeldung mit Passwort, Zwei-Faktor (TOTP) mit Wiederherstellungscodes und Passkeys
@@ -59,7 +70,8 @@ Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 | <img src="docs/screenshots/abfahrten.png" width="240" alt="Abfahrten Köln Hbf"><br>Abfahrten | <img src="docs/screenshots/fahrten.png" width="240" alt="Fahrtenliste"><br>Fahrten | <img src="docs/screenshots/fahrt.png" width="240" alt="Fahrtdetails mit Strecke"><br>Fahrtdetails |
 | <img src="docs/screenshots/kalender.png" width="240" alt="Kalender als Jahresraster"><br>Kalender | <img src="docs/screenshots/rueckblick.png" width="240" alt="Jahresrückblick"><br>Jahresrückblick | <img src="docs/screenshots/karte.png" width="240" alt="Übersichtskarte aller Fahrten"><br>Karte |
 | <img src="docs/screenshots/sammlung.png" width="240" alt="Sammlung mit Bahnhofskarte"><br>Sammlung | <img src="docs/screenshots/abzeichen.png" width="240" alt="Abzeichen"><br>Abzeichen | <img src="docs/screenshots/entschaedigung.png" width="240" alt="Fahrgastrechte-Helfer"><br>Entschädigung |
-| <img src="docs/screenshots/deutschlandticket.png" width="240" alt="Deutschlandticket-Rechner"><br>Deutschlandticket | <img src="docs/screenshots/design-metro.png" width="240" alt="Design Metro, dunkel"><br>Design Metro | <img src="docs/screenshots/design-aero.png" width="240" alt="Design Frutiger Aero, hell"><br>Design Frutiger Aero |
+| <img src="docs/screenshots/deutschlandticket.png" width="240" alt="Deutschlandticket-Rechner"><br>Deutschlandticket | <img src="docs/screenshots/protokoll.png" width="240" alt="Protokoll mit Echtzeit-Änderungen"><br>Protokoll | <img src="docs/screenshots/linienfarben.png" width="240" alt="Einstellungen: Linienfarben je Zugart"><br>Linienfarben |
+| <img src="docs/screenshots/design-metro.png" width="240" alt="Design Metro, dunkel"><br>Design Metro | <img src="docs/screenshots/design-aero.png" width="240" alt="Design Frutiger Aero, hell"><br>Design Frutiger Aero | |
 
 ## Inbetriebnahme
 
@@ -198,6 +210,30 @@ Ein JSON-Export lässt sich unter **Einstellungen → Import → Aus TrainTracki
 Installation. Vorher legt die App automatisch eine Sicherung an; bereits vorhandene Fahrten werden übersprungen.
 Die Exportdateien enthalten deine Reisedaten: nirgends öffentlich hochladen.
 
+## Daten auf dem Server
+
+Alles liegt im Ordner `data/` neben der `docker-compose.yml`:
+
+| Pfad | Inhalt |
+|---|---|
+| `data/traintracking.db` | Datenbank: Fahrten, Einstellungen, Zugangsdaten |
+| `data/backups/` | automatische Sicherungen (siehe oben) |
+| `data/tiles/` | zwischengespeicherte Kartenkacheln, kann gefahrlos gelöscht werden |
+| `data/icons/` | zwischengespeicherte Betreiber-Icons, kann gefahrlos gelöscht werden |
+| `tailscale/state/` | Anmeldung des Tailscale-Containers (nur Variante A) |
+
+## Fehlersuche
+
+Erster Blick immer in **Einstellungen → System → Protokoll** oder auf dem Server in `docker compose logs traintracking`.
+
+- **`.ts.net`-Adresse: „DNS_PROBE_FINISHED_NXDOMAIN“** – das Gerät fragt nicht den DNS von Tailscale. In der Tailscale-App „Tailscale-DNS verwenden“ einschalten; wer nur bestimmte Apps durch das VPN lässt, muss den Browser freigeben; in Chrome „Sicheres DNS“ bzw. in Android „Privates DNS“ auf automatisch stellen.
+- **`.ts.net`-Adresse lädt nicht, im Log `CreateOrder: 403`** – das erste Zertifikat ist fehlgeschlagen (meist nur Timing). `docker restart traintracking-tailscale` und die Seite erneut aufrufen. Nicht ständig neu starten: Let's Encrypt sperrt nach mehreren Fehlversuchen für etwa eine Stunde.
+- **Anmeldung oder Speichern tut nichts** – `ORIGIN` in der `.env` passt nicht zur Adresse im Browser.
+- **Passkey funktioniert nach einem Adresswechsel nicht** – Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Mit Passwort und Code anmelden und den Passkey neu anlegen.
+- **Benachrichtigungen kommen nicht** – unter *Einstellungen → Benachrichtigungen* „Test“ drücken. Kommt nichts an: Benachrichtigungen für Chrome bzw. die installierte App in den Android-Einstellungen erlauben und den Akku-Sparmodus für die App lockern.
+- **Echtzeit wirkt veraltet** – „Echtzeit: vor X Min.“ in „Unterwegs“ zeigt, wann zuletzt abgefragt wurde; Änderungen stehen im Protokoll. Transitous kann ein bis zwei Minuten hinter dem DB Navigator liegen.
+- **Kein Icon beim Betreiber** – das Icon kommt von der Website, die Transitous zum Betreiber mitliefert. Fehlt sie oder hat die Seite kein brauchbares Icon, bleibt der Platz leer (im Protokoll: „kein Icon für … gefunden“, neuer Versuch nach 7 Tagen).
+
 ## Gut zu wissen
 
 - **Echtzeit:** Transitous bekommt die Echtzeitdaten über den bundesweiten Datenaustausch. Sie können ein bis zwei Minuten
@@ -209,7 +245,8 @@ Die Exportdateien enthalten deine Reisedaten: nirgends öffentlich hochladen.
 - **Bundesländer und Staaten** ermittelt die App offline (Gemeindeschlüssel der Haltestelle bzw. Grenzen aus
   Natural Earth). Halte direkt an einer Grenze können vereinzelt dem Nachbarn zugeordnet sein.
 - **Benachrichtigungen** laufen Ende-zu-Ende-verschlüsselt über den Push-Dienst des Browsers (bei Chrome: Google).
-- **Betreiber-Icons:** Der Server ruft dafür die Website des Verkehrsunternehmens ab (nur das Icon, einmal, dann zwischengespeichert in `data/icons`). Fehlt ein Icon, bleibt der Platz einfach leer.
+- **Betreiber-Icons:** Der Server ruft dafür die Website des Verkehrsunternehmens ab (nur das Icon, einmal, dann zwischengespeichert in `data/icons`). Im Repository liegen keine Logos.
+- **Protokoll** in den Einstellungen: die letzten 2.000 Einträge seit dem letzten Start der App, nur im Arbeitsspeicher. Passwörter und Schlüssel stehen nie darin.
 
 ## Datenquellen und Lizenzen
 
