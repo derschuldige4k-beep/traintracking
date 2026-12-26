@@ -308,21 +308,20 @@
 	<form method="POST" action="?/ziel" use:enhance={keepOpen} class="card list">
 		{#each route as s, i (key(s) + i)}
 			{@const isExit = i === lastIdx && hasExit}
+			{@const after = !showChooser && i > lastIdx}
 			{@const selectable = showChooser && i > 0 && !s.cancelled && !s.noExit}
 			{#snippet inner()}
-				<span class="dotline" class:first={i === 0} class:last={i === route.length - 1 || (!showChooser && i === lastIdx)}>
-					<i class:done={passed(s)} class:exit={isExit}></i>
+				<span class="dotline" class:first={i === 0} class:last={i === route.length - 1} class:exit={isExit && !showChooser} class:after>
+					<i class:done={passed(s) && !after} class:exit={isExit}></i>
 				</span>
 				<TimeCell scheduled={i === 0 ? s.depScheduled : s.arrScheduled} actual={i === 0 ? s.depActual : s.arrActual} cancelled={s.cancelled} showPlan={false} />
-				<span class="name" class:muted={passed(s) && !isExit}>{s.name}{#if isExit}<small class="tag">Ausstieg</small>{/if}{#if s.noExit && showChooser && i > 0}<small> · kein Ausstieg</small>{/if}</span>
+				<span class="name" class:muted={after || (passed(s) && !isExit)}>{s.name}{#if isExit}<small class="tag">Ausstieg</small>{/if}{#if s.noExit && showChooser && i > 0}<small> · kein Ausstieg</small>{/if}</span>
 				{#if s.track}<span class="track" class:changed={s.trackScheduled && s.track !== s.trackScheduled}>{trackLabel(s.track, cat)}</span>{/if}
 			{/snippet}
-			{#if !showChooser && i > lastIdx}
-				<!-- Halte nach dem Ausstieg ausblenden -->
-			{:else if selectable}
+			{#if selectable}
 				<button class="stop" class:chosen={isExit} type="submit" name="ziel" value={key(s)}>{@render inner()}</button>
 			{:else}
-				<div class="stop">{@render inner()}</div>
+				<div class="stop" class:after>{@render inner()}</div>
 			{/if}
 		{/each}
 	</form>
@@ -583,6 +582,17 @@
 	}
 	.dotline.last::before {
 		bottom: 50%;
+	}
+	/* Nach dem Ausstieg fährt der Zug ohne dich weiter: Linie gestrichelt, Halte zurückhaltend */
+	.dotline.after::before {
+		background: repeating-linear-gradient(to bottom, var(--ctrl-stroke) 0 4px, transparent 4px 8px);
+	}
+	.dotline.exit:not(.last)::before {
+		background: linear-gradient(var(--ctrl-stroke), var(--ctrl-stroke)) top / 100% 50% no-repeat,
+			repeating-linear-gradient(to bottom, var(--ctrl-stroke) 0 4px, transparent 4px 8px);
+	}
+	.stop.after :global(.time) {
+		opacity: 0.65;
 	}
 	.dotline i {
 		position: absolute;

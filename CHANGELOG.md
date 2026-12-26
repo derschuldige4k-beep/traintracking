@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.0 – 26.12.2026
+
+- **„Unterwegs“ zeigt alle weiteren Halte:** Die Halteliste endet nicht mehr am gewählten Ausstieg, sondern reicht bis zum Endhalt der Fahrt. Der Ausstieg bleibt blau markiert, die Halte danach sind zurückhaltender dargestellt (graue Schrift, gestrichelte Linie). Karte und Fortschritt enden weiterhin am Ausstieg.
+
 ## 1.3.0 – 24.12.2026
 
 - **Betreiber-Icons zuverlässiger:** Kommt der Server nicht direkt an das Icon einer Website (bahn.de z. B. sperrt Server), holt er es über den Icon-Dienst von DuckDuckGo; dorthin geht nur die Domain. Frühere „kein Icon gefunden“-Ergebnisse werden nach dem Update neu versucht.
