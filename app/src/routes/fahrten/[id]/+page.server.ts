@@ -13,8 +13,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const id = idOf(params.id);
 	let trip = id ? getTrip(locals.user!.id, id) : null;
 	if (!trip) error(404, 'Diese Fahrt gibt es nicht.');
-	// Streckenverlauf nachladen, falls noch nicht versucht
-	if (trip.geometry === null && trip.provider === 'transitous') {
+	// Streckenverlauf und Zwischenhalte nachladen, falls noch nicht versucht
+	if ((trip.geometry === null || trip.stops === null) && trip.provider === 'transitous') {
 		await backfillGeometry(locals.user!.id, 1, trip.id).catch(() => 0);
 		trip = getTrip(locals.user!.id, trip.id)!;
 	}

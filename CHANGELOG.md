@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.6.0 – 26.12.2026
+
+- **Zwischenhalte bei gespeicherten Fahrten:** In den Fahrtdetails lassen sich die Halte zwischen Ein- und Ausstieg aufklappen, mit Plan- und tatsächlicher Zeit (Verspätung je Halt), Gleis und Ausfällen. Sie werden ab jetzt bei jeder Fahrt mitgespeichert und während der Fahrt mit der Echtzeit aktualisiert. Für ältere Fahrten lädt die App sie beim Öffnen nach, solange Transitous die Fahrt noch kennt (meist nur wenige Tage, dann oft ohne Echtzeit). Der JSON-Export enthält die Zwischenhalte.
+
 ## 1.5.0 – 26.12.2026
 
 - **Hinweise zur Fahrt in „Unterwegs“:** Liefert Transitous Meldungen zum Zug (z. B. Störungen, Fahrradmitnahme, fehlende 1. Klasse), stehen sie in einem eigenen Kasten unter der Fahrt; Details klappen per Tipp auf. Meldungen zu einzelnen Halten erscheinen nur, wenn sie zwischen Einstieg und Ausstieg liegen. Jede neue Meldung steht einmal im Protokoll (`[meldung]`). Welche Meldungen es gibt, hängt von den Daten der Verkehrsunternehmen ab; ohne Meldungen bleibt der Kasten weg.

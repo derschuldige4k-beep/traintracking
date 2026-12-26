@@ -14,7 +14,7 @@ const TRIP_COLUMNS = [
 	'provider', 'trip_id', 'line', 'number', 'category', 'agency', 'direction',
 	'from_stop_id', 'from_station_id', 'from_name', 'from_lat', 'from_lon', 'dep_scheduled', 'dep_actual', 'dep_track', 'dep_track_scheduled',
 	'to_stop_id', 'to_station_id', 'to_name', 'to_lat', 'to_lon', 'arr_scheduled', 'arr_actual', 'arr_track', 'arr_track_scheduled',
-	'distance_m', 'geometry', 'note', 'auto_checkout', 'checked_in_at', 'checked_out_at', 'claim_status', 'claim_ticket', 'claim_price_cents'
+	'distance_m', 'geometry', 'stops', 'note', 'auto_checkout', 'checked_in_at', 'checked_out_at', 'claim_status', 'claim_ticket', 'claim_price_cents'
 ] as const;
 
 export function exportJson(userId: number) {

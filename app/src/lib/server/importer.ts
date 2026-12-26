@@ -2,6 +2,7 @@ import { getDb } from './db.ts';
 import { decodePolyline } from '../polyline.ts';
 import type { ImportTrip } from '../import/types.ts';
 import { EDIT_CATEGORIES } from './trips.ts';
+import { sanitizeStops } from '../via.ts';
 
 /*
   Import aus anderen Apps (bisher travelynx). Der Browser liefert bereits umgerechnete Fahrten;
@@ -150,8 +151,8 @@ export function importOwnTrips(userId: number, raw: unknown[]): { imported: numb
 		`INSERT INTO checkins (user_id, provider, status, trip_id, line, number, category, agency, direction,
 			from_stop_id, from_station_id, from_name, from_lat, from_lon, dep_scheduled, dep_actual, dep_track, dep_track_scheduled,
 			to_stop_id, to_station_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled,
-			distance_m, geometry, note, auto_checkout, checked_in_at, checked_out_at, updated_at, claim_status, claim_ticket, claim_price_cents)
-		 VALUES (?, ?, 'fertig', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			distance_m, geometry, stops, note, auto_checkout, checked_in_at, checked_out_at, updated_at, claim_status, claim_ticket, claim_price_cents)
+		 VALUES (?, ?, 'fertig', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	);
 	let imported = 0;
 	let duplicates = 0;
@@ -189,7 +190,7 @@ export function importOwnTrips(userId: number, raw: unknown[]): { imported: numb
 				t.dep_scheduled, t.dep_actual, t.dep_track, optStr(r.dep_track_scheduled, 10),
 				str(r.to_stop_id, 400) || `${provider}:${t.to_name}`, optStr(r.to_station_id, 400), t.to_name, t.to_lat, t.to_lon,
 				t.arr_scheduled, t.arr_actual, t.arr_track, optStr(r.arr_track_scheduled, 10),
-				t.distance_m, t.geometry ?? '', t.note, r.auto_checkout === 1 ? 1 : 0,
+				t.distance_m, t.geometry ?? '', provider === 'transitous' ? sanitizeStops(r.stops) : '', t.note, r.auto_checkout === 1 ? 1 : 0,
 				int(r.checked_in_at, 9e15) ?? now, int(r.checked_out_at, 9e15) ?? now, now,
 				CLAIM_STATUS.has(str(r.claim_status, 20)) ? str(r.claim_status, 20) : null,
 				CLAIM_TICKETS.has(str(r.claim_ticket, 20)) ? str(r.claim_ticket, 20) : null,

@@ -5,7 +5,7 @@ Selbst gehostete Web-App zum Erfassen und Auswerten eigener Zugfahrten – entst
 Fahrplan- und Echtzeitdaten kommen von [Transitous](https://transitous.org/). Die App läuft als
 Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
-Aktuelle Version: **1.5.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+Aktuelle Version: **1.6.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center">
   <img src="docs/screenshots/start.png" width="250" alt="Startseite mit geplanter Fahrt, Entschädigungshinweis, Jahresrückblick und Favoriten">
@@ -34,7 +34,7 @@ Aktuelle Version: **1.5.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.m
 
 **Fahrten**
 - Liste nach Monaten, Details mit Strecke auf der Karte, Notizen, kleines Website-Icon des Betreibers
-- Fahrten bearbeiten und nachtragen
+- Fahrten bearbeiten und nachtragen; Fahrtdetails mit aufklappbaren Zwischenhalten und Verspätung je Halt
 - Übersichtskarte aller Fahrten, nach Jahr filterbar
 - Geplante Fahrten aus einem DB-Ticket (PDF) mit direktem Check-in; das PDF wird nur im Browser gelesen, Name, Auftragsnummer und Preis verlassen das Gerät nicht
 

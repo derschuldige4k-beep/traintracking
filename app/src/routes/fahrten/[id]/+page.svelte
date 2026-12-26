@@ -7,6 +7,7 @@
 	import { decodePolyline, type LatLon } from '#lib/polyline.ts';
 	import { lineStyle } from '#lib/lines.ts';
 	import { CATEGORIES, delayMin, duration, km, longDate, trackLabel } from '#lib/lines.ts';
+	import { parseStops } from '#lib/via.ts';
 
 	let { data, form } = $props();
 	const t = $derived(data.trip);
@@ -16,6 +17,8 @@
 		return Number.isFinite(d) && d > 0 ? duration(d) : '–';
 	});
 	const arrDelay = $derived(delayMin(t.arr_scheduled, t.arr_actual));
+	const via = $derived(parseStops(t.stops));
+	let showVia = $state(false);
 	const facts = $derived(
 		[
 			['Datum', longDate(t.dep_scheduled)],
@@ -76,7 +79,28 @@
 		<span class="name">{t.from_name}</span>
 		{#if t.dep_track}<span class="track">{trackLabel(t.dep_track, t.category)}</span>{/if}
 	</div>
-	<span class="line" aria-hidden="true"></span>
+	{#if via.length}
+		<button class="via-toggle" type="button" aria-expanded={showVia} aria-controls="via" onclick={() => (showVia = !showVia)}>
+			<span class="line" aria-hidden="true"></span>
+			<span class="via-label">
+				<svg class:open={showVia} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+				{via.length} {via.length === 1 ? 'Zwischenhalt' : 'Zwischenhalte'}
+			</span>
+		</button>
+		{#if showVia}
+			<ol class="via" id="via">
+				{#each via as s, i (s.i + i)}
+					<li class:cancelled={s.x}>
+						<TimeCell scheduled={s.a ?? s.d} actual={s.a ? s.aa : s.da} cancelled={!!s.x} showPlan={false} />
+						<span class="name">{s.n}</span>
+						{#if s.t}<span class="track" class:changed={s.ts}>{trackLabel(s.t, t.category)}</span>{/if}
+					</li>
+				{/each}
+			</ol>
+		{/if}
+	{:else}
+		<span class="line" aria-hidden="true"></span>
+	{/if}
 	<div class="end">
 		<TimeCell scheduled={t.arr_scheduled} actual={t.arr_actual} showPlan={false} />
 		<span class="name">{t.to_name}</span>
@@ -169,6 +193,63 @@
 	}
 	.track {
 		font-size: 13px;
+		color: var(--fg2);
+	}
+	.track.changed {
+		color: var(--caution, var(--fg));
+		font-weight: 600;
+	}
+	.via-toggle {
+		display: flex;
+		align-items: center;
+		gap: 0;
+		min-height: 32px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--fg2);
+		font: inherit;
+		font-size: 13px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.via-toggle .line {
+		height: 26px;
+		margin: 3px 0;
+	}
+	.via-label {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin-left: 62px;
+	}
+	.via-label svg {
+		transition: transform 0.15s;
+	}
+	.via-label svg.open {
+		transform: rotate(90deg);
+	}
+	.via {
+		list-style: none;
+		margin: 0 0 8px;
+		padding: 0;
+	}
+	.via li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 0;
+		font-size: 14px;
+	}
+	.via li + li {
+		border-top: 1px solid var(--stroke);
+	}
+	.via li .name {
+		font-weight: 400;
+	}
+	.via li.cancelled .name {
+		text-decoration: line-through;
 		color: var(--fg2);
 	}
 	.facts {

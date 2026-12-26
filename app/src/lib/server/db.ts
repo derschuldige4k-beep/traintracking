@@ -214,6 +214,10 @@ const migrations: string[] = [
 	// 13: Website eines Betreibers von Hand festlegen (wird nicht von Transitous überschrieben)
 	`
 	ALTER TABLE agency_sites ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+	`,
+	// 14: Zwischenhalte zwischen Ein- und Ausstieg als JSON (siehe StoredStop). NULL = noch nicht versucht, '' = nicht verfügbar.
+	`
+	ALTER TABLE checkins ADD COLUMN stops TEXT;
 	`
 ];
 

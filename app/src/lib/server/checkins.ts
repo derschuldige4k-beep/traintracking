@@ -1,3 +1,4 @@
+import type { StoredStop } from '../via.ts';
 import { getDb } from './db.ts';
 import { trip as loadTrip, TransitousError, type TripInfo, type TripStop } from './transitous.ts';
 import { encodePolyline, lengthM, nearestIndex, simplify, type LatLon } from '../polyline.ts';
@@ -40,6 +41,7 @@ export type CheckinRow = {
 	arr_track_scheduled: string | null;
 	distance_m: number | null;
 	geometry: string | null;
+	stops: string | null;
 	note: string;
 	auto_checkout: number;
 	checked_in_at: number;
@@ -87,6 +89,24 @@ export function routeBetween(t: TripInfo, a: number, b: number): { distance: num
 	return { distance: Math.round(lengthM(line)), geometry: encodePolyline(simplify(line, 8)) };
 }
 
+/** Zwischenhalte (ohne Ein- und Ausstieg) als JSON fürs Speichern. Echtzeit eines älteren Stands bleibt erhalten, wenn die neue Abfrage keine mehr liefert. */
+export function stopsBetween(t: TripInfo, a: number, b: number, previous?: string | null): string {
+	let old = new Map<string, StoredStop>();
+	try {
+		if (previous) old = new Map((JSON.parse(previous) as StoredStop[]).map((s) => [s.i, s]));
+	} catch {
+		/* ungültig, neu aufbauen */
+	}
+	const list: StoredStop[] = t.stops.slice(a + 1, b).map((s) => {
+		const o = old.get(s.stopId);
+		const st: StoredStop = { i: s.stopId, n: s.name, a: s.arrScheduled, aa: s.arrActual ?? o?.aa ?? null, d: s.depScheduled, da: s.depActual ?? o?.da ?? null, t: s.track ?? o?.t ?? null };
+		if (s.trackScheduled && s.trackScheduled !== st.t) st.ts = s.trackScheduled;
+		if (s.cancelled) st.x = 1;
+		return st;
+	});
+	return JSON.stringify(list);
+}
+
 export function activeCheckin(userId: number): CheckinRow | null {
 	return (getDb().prepare(`SELECT * FROM checkins WHERE user_id = ? AND status = 'aktiv'`).get(userId) as CheckinRow | undefined) ?? null;
 }
@@ -111,15 +131,15 @@ function insertTrip(userId: number, t: TripInfo, boardIdx: number, exitIdx: numb
 		.prepare(
 			`INSERT INTO checkins (user_id, status, trip_id, line, number, category, agency, direction,
 				from_stop_id, from_name, from_lat, from_lon, dep_scheduled, dep_actual, dep_track, dep_track_scheduled,
-				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m, geometry,
+				to_stop_id, to_name, to_lat, to_lon, arr_scheduled, arr_actual, arr_track, arr_track_scheduled, distance_m, geometry, stops,
 				from_station_id, to_station_id, checked_in_at, checked_out_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			userId, status, t.tripId, t.line, t.number, t.category, t.agency, t.direction,
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e?.stopId ?? null, e?.name ?? null, e?.lat ?? null, e?.lon ?? null, e?.arrScheduled ?? null, e?.arrActual ?? null, e?.track ?? null, e?.trackScheduled ?? null,
-			route?.distance ?? null, route?.geometry ?? null,
+			route?.distance ?? null, route?.geometry ?? null, e ? stopsBetween(t, boardIdx, exitIdx!) : null,
 			b.parentId ?? b.stopId, e ? (e.parentId ?? e.stopId) : null,
 			now, status === 'fertig' ? now : null, now
 		);
@@ -151,12 +171,12 @@ export function setTripStops(userId: number, id: number, t: TripInfo, boardIdx: 
 		.prepare(
 			`UPDATE checkins SET from_stop_id = ?, from_name = ?, from_lat = ?, from_lon = ?, dep_scheduled = ?, dep_actual = ?, dep_track = ?, dep_track_scheduled = ?,
 				to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?, arr_track = ?, arr_track_scheduled = ?,
-				distance_m = ?, geometry = ?, from_station_id = ?, to_station_id = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
+				distance_m = ?, geometry = ?, stops = ?, from_station_id = ?, to_station_id = ?, updated_at = ? WHERE user_id = ? AND id = ? AND status = 'fertig'`
 		)
 		.run(
 			b.stopId, b.name, b.lat, b.lon, b.depScheduled, b.depActual, b.track, b.trackScheduled,
 			e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled,
-			...Object.values(routeBetween(t, boardIdx, exitIdx)), b.parentId ?? b.stopId, e.parentId ?? e.stopId, Date.now(), userId, id
+			...Object.values(routeBetween(t, boardIdx, exitIdx)), stopsBetween(t, boardIdx, exitIdx), b.parentId ?? b.stopId, e.parentId ?? e.stopId, Date.now(), userId, id
 		);
 }
 
@@ -182,10 +202,13 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 			`UPDATE checkins SET
 				dep_actual = COALESCE(?, dep_actual), dep_track = COALESCE(?, dep_track),
 				arr_actual = COALESCE(?, arr_actual), arr_track = COALESCE(?, arr_track),
-				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), updated_at = ?, rt_at = ?
+				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), stops = COALESCE(?, stops), updated_at = ?, rt_at = ?
 			 WHERE id = ?`
 		)
-		.run(b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null, Date.now(), Date.now(), c.id);
+		.run(
+			b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null,
+			b && e ? stopsBetween(t, boardIdx, exitIdx, c.stops) : null, Date.now(), Date.now(), c.id
+		);
 	return { checkin: activeCheckin(userId)!, trip: t, boardIdx, exitIdx, error: null };
 }
 
@@ -242,9 +265,9 @@ export async function setDestination(userId: number, stopId: string, arrSchedule
 	getDb()
 		.prepare(
 			`UPDATE checkins SET to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?,
-				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, to_station_id = ?, updated_at = ? WHERE id = ?`
+				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, stops = ?, to_station_id = ?, updated_at = ? WHERE id = ?`
 		)
-		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), e.parentId ?? e.stopId, Date.now(), c.id);
+		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), stopsBetween(t, boardIdx, exitIdx, c.stops), e.parentId ?? e.stopId, Date.now(), c.id);
 }
 
 /** Auschecken: Fahrt wird als abgeschlossen gespeichert. Braucht einen Ausstieg. */
@@ -300,30 +323,43 @@ export async function autoCheckoutDue(onlyUser?: number): Promise<number> {
 	return done;
 }
 
-/** Streckenverlauf für ältere Fahrten nachladen, solange die Fahrplanauskunft sie noch kennt. */
+/** Streckenverlauf und Zwischenhalte für ältere Fahrten nachladen, solange die Fahrplanauskunft sie noch kennt. */
 export async function backfillGeometry(userId: number, limit = 10, onlyId?: number): Promise<number> {
 	const rows = getDb()
 		.prepare(
-			`SELECT id, trip_id, from_stop_id, dep_scheduled, to_stop_id, arr_scheduled FROM checkins
-			 WHERE user_id = ? AND status = 'fertig' AND provider = 'transitous' AND geometry IS NULL AND to_stop_id IS NOT NULL
+			`SELECT id, trip_id, from_stop_id, dep_scheduled, to_stop_id, arr_scheduled, geometry FROM checkins
+			 WHERE user_id = ? AND status = 'fertig' AND provider = 'transitous' AND (geometry IS NULL OR stops IS NULL) AND to_stop_id IS NOT NULL
 			 ${onlyId ? 'AND id = ?' : ''} ORDER BY dep_scheduled DESC LIMIT ?`
 		)
-		.all(...(onlyId ? [userId, onlyId, limit] : [userId, limit])) as { id: number; trip_id: string; from_stop_id: string; dep_scheduled: string; to_stop_id: string; arr_scheduled: string | null }[];
+		.all(...(onlyId ? [userId, onlyId, limit] : [userId, limit])) as {
+		id: number;
+		trip_id: string;
+		from_stop_id: string;
+		dep_scheduled: string;
+		to_stop_id: string;
+		arr_scheduled: string | null;
+		geometry: string | null;
+	}[];
 	let done = 0;
 	for (const r of rows) {
 		let geometry = '';
+		let stops = '';
 		let distance: number | null = null;
 		try {
 			const t = await loadTrip(r.trip_id);
 			const a = findStop(t.stops, r.from_stop_id, r.dep_scheduled, 'dep');
 			const b = a >= 0 ? findStop(t.stops, r.to_stop_id, r.arr_scheduled, 'arr', a + 1) : -1;
-			if (a >= 0 && b > a) ({ geometry, distance } = routeBetween(t, a, b));
+			if (a >= 0 && b > a) {
+				({ geometry, distance } = routeBetween(t, a, b));
+				stops = stopsBetween(t, a, b);
+			}
 		} catch (err) {
 			if (!(err instanceof TransitousError)) throw err;
 			if (err.status === 0 || err.status === 429 || err.status >= 500) break; // später nochmal versuchen
 		}
-		getDb().prepare(`UPDATE checkins SET geometry = ?, distance_m = COALESCE(?, distance_m) WHERE id = ?`).run(geometry, distance, r.id);
-		if (geometry) done++;
+		if (r.geometry === null) getDb().prepare(`UPDATE checkins SET geometry = ?, distance_m = COALESCE(?, distance_m) WHERE id = ?`).run(geometry, distance, r.id);
+		getDb().prepare(`UPDATE checkins SET stops = ? WHERE id = ? AND stops IS NULL`).run(stops, r.id);
+		if (geometry || stops) done++;
 	}
 	return done;
 }
