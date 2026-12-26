@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.5.0 – 26.12.2026
+
+- **Hinweise zur Fahrt in „Unterwegs“:** Liefert Transitous Meldungen zum Zug (z. B. Störungen, Fahrradmitnahme, fehlende 1. Klasse), stehen sie in einem eigenen Kasten unter der Fahrt; Details klappen per Tipp auf. Meldungen zu einzelnen Halten erscheinen nur, wenn sie zwischen Einstieg und Ausstieg liegen. Jede neue Meldung steht einmal im Protokoll (`[meldung]`). Welche Meldungen es gibt, hängt von den Daten der Verkehrsunternehmen ab; ohne Meldungen bleibt der Kasten weg.
+
 ## 1.4.0 – 26.12.2026
 
 - **„Unterwegs“ zeigt alle weiteren Halte:** Die Halteliste endet nicht mehr am gewählten Ausstieg, sondern reicht bis zum Endhalt der Fahrt. Der Ausstieg bleibt blau markiert, die Halte danach sind zurückhaltender dargestellt (graue Schrift, gestrichelte Linie). Karte und Fortschritt enden weiterhin am Ausstieg.

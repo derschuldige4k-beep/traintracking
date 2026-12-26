@@ -227,6 +227,27 @@
 	</div>
 </section>
 
+{#if data.alerts.length}
+	<section class="card alerts" aria-label="Hinweise zur Fahrt">
+		{#each data.alerts as a (a.stopId + a.header + a.text)}
+			<div class="alert" class:severe={a.severe}>
+				<span class="adot" aria-hidden="true">!</span>
+				<div class="atxt">
+					{#if a.text || a.url}
+						<details>
+							<summary>{#if a.stopName}<small>{a.stopName}:</small> {/if}{a.header}</summary>
+							{#if a.text}<p>{a.text}</p>{/if}
+							{#if a.url}<a href={a.url} target="_blank" rel="noopener noreferrer">Mehr dazu</a>{/if}
+						</details>
+					{:else}
+						<span>{#if a.stopName}<small>{a.stopName}:</small> {/if}{a.header}</span>
+					{/if}
+				</div>
+			</div>
+		{/each}
+	</section>
+{/if}
+
 {#if data.newTo && hasExit}
 	<div class="infobar newplace" role="status">
 		<span class="emo" aria-hidden="true">✨</span>
@@ -346,6 +367,62 @@
 <Attribution />
 
 <style>
+	.alerts {
+		padding: 4px 0;
+	}
+	.alert {
+		display: flex;
+		gap: 10px;
+		padding: 10px 14px;
+		font-size: 14px;
+	}
+	.alert + .alert {
+		border-top: 1px solid var(--stroke);
+	}
+	.adot {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		margin-top: 1px;
+		border-radius: 50%;
+		background: var(--fg2);
+		color: var(--bg);
+		font-size: 12px;
+		font-weight: 700;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.alert.severe .adot {
+		background: var(--critical);
+	}
+	.alert.severe summary,
+	.alert.severe .atxt > span {
+		color: var(--critical);
+	}
+	.atxt {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.atxt small {
+		color: var(--fg2);
+		font-size: 13px;
+	}
+	summary {
+		cursor: pointer;
+	}
+	.atxt p {
+		margin: 6px 0 0;
+		color: var(--fg2);
+		font-size: 13px;
+		white-space: pre-line;
+	}
+	.atxt a {
+		display: inline-block;
+		margin-top: 4px;
+		font-size: 13px;
+	}
 	.head {
 		display: flex;
 		align-items: center;

@@ -7,6 +7,8 @@ import { trip, TransitousError } from '#lib/server/transitous.ts';
 import { isoTime, stopId, tripId } from '#lib/server/validate.ts';
 
 const RAIL = ['fern', 'regio', 'sbahn'];
+// Meldungen nur einmal je Fahrt ins Protokoll schreiben
+const loggedAlerts = new Set<string>();
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const userId = locals.user!.id;
@@ -16,6 +18,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const c = r.checkin;
 	const rail = RAIL.includes(c.category);
 	const prev = url.searchParams.has('anschluss') ? lastFinished(userId) : null;
+	const alerts = (r.trip?.alerts ?? []).filter((a) => {
+		if (!a.stopId || !r.trip) return true;
+		const i = r.trip.stops.findIndex((s) => s.stopId === a.stopId);
+		return i >= r.boardIdx && (r.exitIdx < 0 || i <= r.exitIdx);
+	});
+	for (const a of alerts) {
+		const key = `${c.id}|${a.stopId}|${a.header}`;
+		if (loggedAlerts.has(key)) continue;
+		if (loggedAlerts.size > 500) loggedAlerts.clear();
+		loggedAlerts.add(key);
+		console.log(`[meldung] ${c.line}: ${a.stopName ? `${a.stopName}: ` : ''}${a.header}`);
+	}
 	return {
 		// nach dem Umstieg: mit der vorigen Fahrt erreichte Abzeichen
 		newBadges: prev ? badgesOfTrip(userId, prev.id).map((b) => ({ id: b.id, icon: b.icon, title: b.title })) : [],
@@ -25,6 +39,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		checkin: r.checkin,
 		trip: r.trip ? { category: r.trip.category, cancelled: r.trip.cancelled, realtime: r.trip.realtime } : null,
 		stops: r.trip?.stops ?? [],
+		// Hinweise zur Fahrt; Meldungen zu einzelnen Halten nur zwischen Einstieg und Ausstieg
+		alerts,
 		boardIdx: r.boardIdx,
 		exitIdx: r.exitIdx,
 		// Streckenverlauf vom Einstieg bis zum Ausstieg (oder Endhalt) für die Karte

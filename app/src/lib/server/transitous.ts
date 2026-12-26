@@ -304,6 +304,19 @@ export type TripInfo = {
 	cancelled: boolean;
 	stops: TripStop[];
 	shape: LatLon[]; // Streckenverlauf der ganzen Fahrt (leer, wenn nicht geliefert)
+	alerts: TripAlert[]; // Hinweise und Störungsmeldungen (leer, wenn keine geliefert)
+};
+
+/** Hinweis zur Fahrt (stopId gesetzt: gilt nur für diesen Halt). */
+export type TripAlert = { header: string; text: string; url: string | null; severe: boolean; stopId: string | null; stopName: string | null };
+
+type MotisAlert = {
+	headerText?: string;
+	descriptionText?: string;
+	url?: string;
+	severityLevel?: string;
+	effect?: string;
+	communicationPeriod?: { start?: string; end?: string }[];
 };
 
 type MotisTripPlace = MotisPlace & {
@@ -315,6 +328,7 @@ type MotisTripPlace = MotisPlace & {
 	scheduledTrack?: string;
 	cancelled?: boolean;
 	dropoffType?: string;
+	alerts?: MotisAlert[];
 };
 
 type MotisLeg = LineFields & {
@@ -328,7 +342,49 @@ type MotisLeg = LineFields & {
 	to: MotisTripPlace;
 	intermediateStops?: MotisTripPlace[];
 	legGeometry?: { points: string; precision: number };
+	alerts?: MotisAlert[];
 };
+
+const clip = (s: string | undefined, n: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** Meldungen einsammeln: nur aktuell gültige, ohne Doppelte, Text gekürzt, Links nur http(s). */
+function collectAlerts(legs: MotisLeg[]): TripAlert[] {
+	const now = Date.now();
+	const out: TripAlert[] = [];
+	const seen = new Set<string>();
+	const add = (a: MotisAlert, stop: MotisTripPlace | null) => {
+		const periods = a.communicationPeriod ?? [];
+		if (periods.length && !periods.some((p) => (!p.start || Date.parse(p.start) <= now) && (!p.end || Date.parse(p.end) >= now))) return;
+		let header = clip(a.headerText, 200);
+		let text = clip(a.descriptionText, 1000);
+		if (!header) [header, text] = [text.slice(0, 200), text.length > 200 ? text : ''];
+		if (!header) return;
+		if (text === header) text = '';
+		const key = `${stop?.stopId ?? ''}|${header}|${text}`;
+		if (seen.has(key) || out.length >= 20) return;
+		seen.add(key);
+		let url: string | null = null;
+		try {
+			const u = new URL(a.url ?? '');
+			if (u.protocol === 'https:' || u.protocol === 'http:') url = u.href;
+		} catch {
+			/* kein Link */
+		}
+		out.push({
+			header,
+			text,
+			url,
+			severe: a.severityLevel === 'SEVERE' || a.severityLevel === 'WARNING' || a.effect === 'NO_SERVICE' || a.effect === 'SIGNIFICANT_DELAYS' || a.effect === 'DETOUR',
+			stopId: stop ? (stop.stopId ?? null) : null,
+			stopName: stop ? shortName(stop.name) : null
+		});
+	};
+	for (const l of legs) {
+		for (const a of l.alerts ?? []) add(a, null);
+		for (const p of [l.from, ...(l.intermediateStops ?? []), l.to]) for (const a of p.alerts ?? []) add(a, p);
+	}
+	return out;
+}
 
 function tripStop(p: MotisTripPlace, realtime: boolean, first: boolean, last: boolean): TripStop {
 	const arrScheduled = first ? null : (p.scheduledArrival ?? p.arrival ?? null);
@@ -400,6 +456,7 @@ export async function trip(tripId: string): Promise<TripInfo> {
 		realtime: legs.some((l) => l.realTime),
 		cancelled: legs.every((l) => !!l.cancelled),
 		stops,
+		alerts: collectAlerts(legs),
 		shape: shape.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180)
 	};
 }

@@ -5,7 +5,7 @@ Selbst gehostete Web-App zum Erfassen und Auswerten eigener Zugfahrten – entst
 Fahrplan- und Echtzeitdaten kommen von [Transitous](https://transitous.org/). Die App läuft als
 Docker-Container und ist nur im eigenen Netz bzw. über Tailscale erreichbar.
 
-Aktuelle Version: **1.4.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+Aktuelle Version: **1.5.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center">
   <img src="docs/screenshots/start.png" width="250" alt="Startseite mit geplanter Fahrt, Entschädigungshinweis, Jahresrückblick und Favoriten">
@@ -27,7 +27,7 @@ Aktuelle Version: **1.4.0** – Änderungen stehen in [CHANGELOG.md](CHANGELOG.m
 **Einchecken und unterwegs**
 - Haltestellen in der Nähe (Standort) und Suche, Favoriten, zuletzt genutzte Haltestellen, Vorschläge für die nächste Fahrt anhand der eigenen Gewohnheiten
 - Abfahrten mit Echtzeit, Gleis, Gleiswechsel und Ausfällen; öffnet bei „jetzt“, 30 Minuten zurück und voraus blätterbar, schwebender Knopf „Jetzt“; Filter nach Verkehrsmittel; Zeitauswahl
-- Check-in mit Ausstieg; „Unterwegs“ mit Fortschritt, nächstem Halt, Ausstiegsgleis und Live-Karte
+- Check-in mit Ausstieg; „Unterwegs“ mit Fortschritt, nächstem Halt, Ausstiegsgleis, Hinweisen zur Fahrt und Live-Karte
 - Echtzeit wird vom Server laufend nachgezogen, auch bei geschlossener App; Anzeige „Echtzeit: vor X Min.“ mit Knopf „Aktualisieren“
 - Anschlüsse am Ausstieg kurz vor der Ankunft, Umstieg mit einem Tipp
 - Auschecken, Check-in rückgängig, automatisches Auschecken 30 Minuten nach Ankunft
