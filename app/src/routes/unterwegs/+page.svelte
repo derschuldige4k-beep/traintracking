@@ -91,6 +91,13 @@
 
 	// Abfahrt/Ankunft selbst erfassen
 	let editing = $state<'dep' | 'arr' | null>(null);
+	let manualOpen = $state(false);
+	const manualSummary = $derived(
+		[c.dep_manual && c.dep_actual ? `Abfahrt ${hm(c.dep_actual)}` : '', c.arr_manual && c.arr_actual ? `Ankunft ${hm(c.arr_actual)}` : '']
+			.filter(Boolean)
+			.join(' · ')
+			.replace(/^(.)/, 'Selbst erfasst: $1')
+	);
 	const manualRows = $derived([
 		{ which: 'dep' as const, label: 'Abfahrt', verb: 'abgefahren', manual: !!c.dep_manual, value: c.dep_actual, show: true },
 		{ which: 'arr' as const, label: 'Ankunft', verb: 'angekommen', manual: !!c.arr_manual, value: c.arr_actual, show: hasExit }
@@ -229,7 +236,19 @@
 			<span>Ausstieg {atStop(cat) ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
 		{/if}
 	</div>
-	<div class="manual" aria-label="Zeiten selbst erfassen">
+	<div class="rt">
+		<span class:stale={rtAge !== null && rtAge >= 5}>Echtzeit: {rtLabel}</span>
+		<button class="rtbtn" type="button" onclick={refreshNow} disabled={refreshing} aria-label="Echtzeit jetzt aktualisieren">
+			<svg class:spin={refreshing} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+			{refreshing ? 'Lädt …' : 'Aktualisieren'}
+		</button>
+	</div>
+	<button class="mtoggle" type="button" aria-expanded={manualOpen} aria-controls="manual" onclick={() => (manualOpen = !manualOpen)}>
+		<svg class:open={manualOpen} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+		{manualSummary || 'Zeit selbst erfassen'}
+	</button>
+	{#if manualOpen}
+	<div class="manual" id="manual" aria-label="Zeiten selbst erfassen">
 		{#each manualRows.filter((m) => m.show) as m (m.which)}
 			<div class="mrow">
 				<span class="mlabel">{m.label}</span>
@@ -262,13 +281,7 @@
 			</div>
 		{/each}
 	</div>
-	<div class="rt">
-		<span class:stale={rtAge !== null && rtAge >= 5}>Echtzeit: {rtLabel}</span>
-		<button class="rtbtn" type="button" onclick={refreshNow} disabled={refreshing} aria-label="Echtzeit jetzt aktualisieren">
-			<svg class:spin={refreshing} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
-			{refreshing ? 'Lädt …' : 'Aktualisieren'}
-		</button>
-	</div>
+	{/if}
 </section>
 
 {#if data.alerts.length}
@@ -411,13 +424,31 @@
 <Attribution />
 
 <style>
+	.mtoggle {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		margin: -12px 0 -6px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--fg2);
+		font: inherit;
+		font-size: 13px;
+		cursor: pointer;
+	}
+	.mtoggle svg {
+		transition: transform 0.15s;
+	}
+	.mtoggle svg.open {
+		transform: rotate(90deg);
+	}
 	.manual {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		margin-top: 12px;
-		padding-top: 10px;
-		border-top: 1px solid var(--stroke);
+		margin-top: -6px;
 	}
 	.mrow {
 		display: flex;

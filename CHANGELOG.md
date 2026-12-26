@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.7.1 – 26.12.2026
+
+- „Zeit selbst erfassen“ in „Unterwegs“ ist jetzt eingeklappt, damit der Bildschirm übersichtlich bleibt. Selbst erfasste Zeiten stehen auch im eingeklappten Zustand da („Selbst erfasst: Abfahrt 20:07“).
+
 ## 1.7.0 – 26.12.2026
 
 - **Abfahrt und Ankunft selbst erfassen:** In „Unterwegs“ gibt es unter der Fahrt „Jetzt abgefahren“ und „Jetzt angekommen“ (übernimmt die aktuelle Uhrzeit) oder eine Uhrzeit zum Eintragen. Selbst erfasste Zeiten sind mit „von dir“ markiert, haben Vorrang vor der Echtzeit und zählen in der Statistik; „Echtzeit“ setzt sie zurück. Beim Wechsel des Ausstiegs gilt für die Ankunft wieder die Echtzeit.
