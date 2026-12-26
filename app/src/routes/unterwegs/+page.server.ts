@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkIn, lastFinished, checkOut, CheckinError, findStop, refreshActive, routeBetween, setDestination, setNote, undoCheckin } from '#lib/server/checkins.ts';
+import { AUTO_CHECKOUT_MIN, autoCheckoutDue, checkIn, lastFinished, checkOut, CheckinError, findStop, refreshActive, routeBetween, setDestination, setManualTime, setNote, undoCheckin } from '#lib/server/checkins.ts';
 import { badgesOfTrip, newPlaceInfo } from '#lib/server/collect.ts';
 import { getDb } from '#lib/server/db.ts';
 import { trip, TransitousError } from '#lib/server/transitous.ts';
@@ -51,6 +51,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		fetchedAt: new Date().toISOString()
 	};
 };
+
+/** „HH:MM“ (Berliner Zeit) in den Zeitpunkt umrechnen, der der Planzeit am nächsten liegt (über Mitternacht hinweg). */
+function berlinTimeNear(hhmm: string, ref: string): string | null {
+	const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
+	if (!m) return null;
+	const refMs = Date.parse(ref);
+	const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+	const parts = (ms: number) => Object.fromEntries(fmt.formatToParts(new Date(ms)).map((p) => [p.type, Number(p.value)]));
+	let best: number | null = null;
+	for (const dd of [-1, 0, 1]) {
+		const d = parts(refMs + dd * 86_400_000);
+		const guess = Date.UTC(d.year, d.month - 1, d.day, Number(m[1]), Number(m[2]));
+		const g = parts(guess);
+		const offset = Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute) - guess;
+		const ms = guess - offset;
+		if (best === null || Math.abs(ms - refMs) < Math.abs(best - refMs)) best = ms;
+	}
+	return best === null ? null : new Date(best).toISOString();
+}
 
 function failWith(e: unknown) {
 	if (e instanceof CheckinError || e instanceof TransitousError) return fail(400, { message: e.message });
@@ -121,6 +140,30 @@ export const actions: Actions = {
 	rueckgaengig: async ({ locals }) => {
 		undoCheckin(locals.user!.id);
 		redirect(303, '/?fahrt=verworfen');
+	},
+	// Abfahrt/Ankunft selbst erfassen: „jetzt“, eine Uhrzeit oder zurück zur Echtzeit
+	zeit: async ({ request, locals }) => {
+		const userId = locals.user!.id;
+		const form = await request.formData();
+		const which = form.get('which') === 'arr' ? 'arr' : form.get('which') === 'dep' ? 'dep' : null;
+		const mode = String(form.get('mode') ?? '');
+		if (!which) return fail(400, { message: 'Ungültige Angabe.' });
+		const r = getDb().prepare(`SELECT dep_scheduled, arr_scheduled FROM checkins WHERE user_id = ? AND status = 'aktiv'`).get(userId) as
+			| { dep_scheduled: string; arr_scheduled: string | null }
+			| undefined;
+		let iso: string | null = null;
+		if (mode === 'jetzt') iso = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
+		else if (mode === 'zeit') {
+			const ref = which === 'dep' ? r?.dep_scheduled : r?.arr_scheduled;
+			iso = ref ? berlinTimeNear(String(form.get('time') ?? ''), ref) : null;
+			if (!iso) return fail(400, { message: 'Bitte eine Uhrzeit angeben.' });
+		} else if (mode !== 'echtzeit') return fail(400, { message: 'Ungültige Angabe.' });
+		try {
+			setManualTime(userId, which, iso);
+		} catch (e) {
+			return failWith(e);
+		}
+		return { message: null, saved: 'zeit' };
 	},
 	notiz: async ({ request, locals }) => {
 		const form = await request.formData();

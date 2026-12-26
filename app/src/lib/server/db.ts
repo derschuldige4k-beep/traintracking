@@ -218,6 +218,11 @@ const migrations: string[] = [
 	// 14: Zwischenhalte zwischen Ein- und Ausstieg als JSON (siehe StoredStop). NULL = noch nicht versucht, '' = nicht verfügbar.
 	`
 	ALTER TABLE checkins ADD COLUMN stops TEXT;
+	`,
+	// 15: Abfahrt/Ankunft von Hand erfasst („Jetzt abgefahren“) – hat Vorrang vor der Echtzeit
+	`
+	ALTER TABLE checkins ADD COLUMN dep_manual INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE checkins ADD COLUMN arr_manual INTEGER NOT NULL DEFAULT 0;
 	`
 ];
 

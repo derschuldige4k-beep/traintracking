@@ -42,6 +42,8 @@ export type CheckinRow = {
 	distance_m: number | null;
 	geometry: string | null;
 	stops: string | null;
+	dep_manual: number;
+	arr_manual: number;
 	note: string;
 	auto_checkout: number;
 	checked_in_at: number;
@@ -196,12 +198,12 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 	const b = t.stops[boardIdx];
 	const e = t.stops[exitIdx];
 	const route = b && e ? routeBetween(t, boardIdx, exitIdx) : null;
-	logChanges(c, b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null);
+	logChanges(c, c.dep_manual ? null : (b?.depActual ?? null), b?.track ?? null, c.arr_manual ? null : (e?.arrActual ?? null), e?.track ?? null);
 	getDb()
 		.prepare(
 			`UPDATE checkins SET
-				dep_actual = COALESCE(?, dep_actual), dep_track = COALESCE(?, dep_track),
-				arr_actual = COALESCE(?, arr_actual), arr_track = COALESCE(?, arr_track),
+				dep_actual = CASE WHEN dep_manual = 1 THEN dep_actual ELSE COALESCE(?, dep_actual) END, dep_track = COALESCE(?, dep_track),
+				arr_actual = CASE WHEN arr_manual = 1 THEN arr_actual ELSE COALESCE(?, arr_actual) END, arr_track = COALESCE(?, arr_track),
 				distance_m = COALESCE(?, distance_m), geometry = COALESCE(?, geometry), stops = COALESCE(?, stops), updated_at = ?, rt_at = ?
 			 WHERE id = ?`
 		)
@@ -209,7 +211,37 @@ export async function refreshActive(userId: number): Promise<{ checkin: CheckinR
 			b?.depActual ?? null, b?.track ?? null, e?.arrActual ?? null, e?.track ?? null, route?.distance ?? null, route?.geometry ?? null,
 			b && e ? stopsBetween(t, boardIdx, exitIdx, c.stops) : null, Date.now(), Date.now(), c.id
 		);
-	return { checkin: activeCheckin(userId)!, trip: t, boardIdx, exitIdx, error: null };
+	const now = activeCheckin(userId)!;
+	// Von Hand erfasste Zeiten auch in der Halteliste zeigen (Kopie, die Fahrt selbst liegt im Zwischenspeicher)
+	if ((now.dep_manual && b) || (now.arr_manual && e)) {
+		t = {
+			...t,
+			stops: t.stops.map((s, i) =>
+				i === boardIdx && now.dep_manual ? { ...s, depActual: now.dep_actual } : i === exitIdx && now.arr_manual ? { ...s, arrActual: now.arr_actual } : s
+			)
+		};
+	}
+	return { checkin: now, trip: t, boardIdx, exitIdx, error: null };
+}
+
+/** Abfahrt oder Ankunft der laufenden Fahrt selbst festlegen (iso = null: wieder die Echtzeit verwenden). */
+export function setManualTime(userId: number, which: 'dep' | 'arr', iso: string | null): void {
+	const c = activeCheckin(userId);
+	if (!c) throw new CheckinError('Du bist gerade nicht eingecheckt.');
+	const plan = which === 'dep' ? c.dep_scheduled : c.arr_scheduled;
+	if (!plan) throw new CheckinError('Bitte zuerst den Ausstieg wählen.');
+	if (iso) {
+		const ms = Date.parse(iso);
+		if (Math.abs(ms - Date.parse(plan)) > 12 * 3600_000) throw new CheckinError('Die Zeit liegt zu weit von der Planzeit entfernt.');
+		if (which === 'arr' && ms < Date.parse(c.dep_actual ?? c.dep_scheduled) - 60_000) throw new CheckinError('Die Ankunft kann nicht vor der Abfahrt liegen.');
+		if (which === 'dep' && c.arr_manual && c.arr_actual && ms > Date.parse(c.arr_actual)) throw new CheckinError('Die Abfahrt kann nicht nach der Ankunft liegen.');
+	}
+	const col = which === 'dep' ? 'dep' : 'arr';
+	getDb()
+		.prepare(`UPDATE checkins SET ${col}_actual = ?, ${col}_manual = ?, updated_at = ? WHERE id = ?`)
+		.run(iso, iso ? 1 : 0, Date.now(), c.id);
+	const what = which === 'dep' ? `Abfahrt in ${c.from_name}` : `Ankunft in ${c.to_name}`;
+	console.log(iso ? `[checkin] ${what} selbst erfasst: ${hmFmt.format(new Date(iso))} (${fmtLate(lateBy(plan, iso))})` : `[checkin] ${what}: wieder Echtzeit`);
 }
 
 const hmFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
@@ -264,7 +296,7 @@ export async function setDestination(userId: number, stopId: string, arrSchedule
 	const e = t.stops[exitIdx];
 	getDb()
 		.prepare(
-			`UPDATE checkins SET to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?,
+			`UPDATE checkins SET to_stop_id = ?, to_name = ?, to_lat = ?, to_lon = ?, arr_scheduled = ?, arr_actual = ?, arr_manual = 0,
 				arr_track = ?, arr_track_scheduled = ?, distance_m = ?, geometry = ?, stops = ?, to_station_id = ?, updated_at = ? WHERE id = ?`
 		)
 		.run(e.stopId, e.name, e.lat, e.lon, e.arrScheduled, e.arrActual, e.track, e.trackScheduled, ...Object.values(routeBetween(t, boardIdx, exitIdx)), stopsBetween(t, boardIdx, exitIdx, c.stops), e.parentId ?? e.stopId, Date.now(), c.id);

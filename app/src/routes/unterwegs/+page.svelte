@@ -89,6 +89,17 @@
 		return `Angekommen · automatisches Auschecken um ${hm(new Date(arr + data.autoCheckoutMin * 60000).toISOString())}`;
 	});
 
+	// Abfahrt/Ankunft selbst erfassen
+	let editing = $state<'dep' | 'arr' | null>(null);
+	const manualRows = $derived([
+		{ which: 'dep' as const, label: 'Abfahrt', verb: 'abgefahren', manual: !!c.dep_manual, value: c.dep_actual, show: true },
+		{ which: 'arr' as const, label: 'Ankunft', verb: 'angekommen', manual: !!c.arr_manual, value: c.arr_actual, show: hasExit }
+	]);
+	const afterTime = () => async ({ update, result }: { update: (o?: { reset?: boolean }) => Promise<void>; result: { type: string } }) => {
+		await update({ reset: false });
+		if (result.type === 'success') editing = null;
+	};
+
 	let chooseOpen = $state(false);
 	const showChooser = $derived(!hasExit || chooseOpen);
 	const key = (s: { stopId: string; arrScheduled: string | null }) => JSON.stringify([s.stopId, s.arrScheduled]);
@@ -217,6 +228,39 @@
 		{#if hasExit && c.arr_track}
 			<span>Ausstieg {atStop(cat) ? 'an' : 'auf'} {trackLabel(c.arr_track, cat)}</span>
 		{/if}
+	</div>
+	<div class="manual" aria-label="Zeiten selbst erfassen">
+		{#each manualRows.filter((m) => m.show) as m (m.which)}
+			<div class="mrow">
+				<span class="mlabel">{m.label}</span>
+				{#if editing === m.which}
+					<form method="POST" action="?/zeit" use:enhance={afterTime} class="medit">
+						<input type="hidden" name="which" value={m.which} />
+						<input type="hidden" name="mode" value="zeit" />
+						<input type="time" name="time" value={hm(m.value ?? new Date(now).toISOString())} required aria-label="{m.label} (Uhrzeit)" />
+						<button class="btn primary mbtn" type="submit">Speichern</button>
+						<button class="link" type="button" onclick={() => (editing = null)}>Abbrechen</button>
+					</form>
+				{:else if m.manual && m.value}
+					<span class="mval">{hm(m.value)} <small class="mine">von dir</small></span>
+					<span class="macts">
+						<button class="link" type="button" onclick={() => (editing = m.which)}>Ändern</button>
+						<form method="POST" action="?/zeit" use:enhance={afterTime}>
+							<input type="hidden" name="which" value={m.which} />
+							<button class="link" type="submit" name="mode" value="echtzeit" title="Wieder die Echtzeit verwenden">Echtzeit</button>
+						</form>
+					</span>
+				{:else}
+					<span class="macts">
+						<form method="POST" action="?/zeit" use:enhance={afterTime}>
+							<input type="hidden" name="which" value={m.which} />
+							<button class="btn mbtn" type="submit" name="mode" value="jetzt">Jetzt {m.verb}</button>
+						</form>
+						<button class="link" type="button" onclick={() => (editing = m.which)}>Uhrzeit</button>
+					</span>
+				{/if}
+			</div>
+		{/each}
 	</div>
 	<div class="rt">
 		<span class:stale={rtAge !== null && rtAge >= 5}>Echtzeit: {rtLabel}</span>
@@ -367,6 +411,67 @@
 <Attribution />
 
 <style>
+	.manual {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 12px;
+		padding-top: 10px;
+		border-top: 1px solid var(--stroke);
+	}
+	.mrow {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 4px 10px;
+		min-height: 36px;
+		font-size: 14px;
+	}
+	.mlabel {
+		width: 58px;
+		flex: none;
+		color: var(--fg2);
+		font-size: 13px;
+	}
+	.mval {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.mine {
+		margin-left: 4px;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--subtle);
+		color: var(--fg2);
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.macts,
+	.medit {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin-left: auto;
+	}
+	.mbtn {
+		height: 36px;
+		padding: 0 12px;
+	}
+	.macts .link,
+	.medit .link {
+		min-height: 36px;
+		padding: 0;
+	}
+	.medit input[type='time'] {
+		height: 34px;
+		padding: 0 8px;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--ctrl-stroke);
+		background: var(--ctrl);
+		color: var(--fg);
+		font: inherit;
+	}
 	.alerts {
 		padding: 4px 0;
 	}

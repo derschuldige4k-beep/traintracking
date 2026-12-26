@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.7.0 – 26.12.2026
+
+- **Abfahrt und Ankunft selbst erfassen:** In „Unterwegs“ gibt es unter der Fahrt „Jetzt abgefahren“ und „Jetzt angekommen“ (übernimmt die aktuelle Uhrzeit) oder eine Uhrzeit zum Eintragen. Selbst erfasste Zeiten sind mit „von dir“ markiert, haben Vorrang vor der Echtzeit und zählen in der Statistik; „Echtzeit“ setzt sie zurück. Beim Wechsel des Ausstiegs gilt für die Ankunft wieder die Echtzeit.
+
 ## 1.6.0 – 26.12.2026
 
 - **Zwischenhalte bei gespeicherten Fahrten:** In den Fahrtdetails lassen sich die Halte zwischen Ein- und Ausstieg aufklappen, mit Plan- und tatsächlicher Zeit (Verspätung je Halt), Gleis und Ausfällen. Sie werden ab jetzt bei jeder Fahrt mitgespeichert und während der Fahrt mit der Echtzeit aktualisiert. Für ältere Fahrten lädt die App sie beim Öffnen nach, solange Transitous die Fahrt noch kennt (meist nur wenige Tage, dann oft ohne Echtzeit). Der JSON-Export enthält die Zwischenhalte.
